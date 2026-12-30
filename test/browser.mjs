@@ -1,0 +1,223 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+import { mkdir, readFile } from "node:fs/promises";
+import { models } from "../src/models.js";
+
+const browser = await chromium.launch(process.env.CHROME_PATH
+  ? { executablePath: process.env.CHROME_PATH }
+  : { channel: "chrome" });
+const url = pathToFileURL(process.cwd() + "/index.html").href;
+const errors = [];
+await mkdir("artifacts", { recursive: true });
+
+async function desk(width, height, touch) {
+  const page = await browser.newPage({
+    offline: true, viewport: { width, height }, hasTouch: touch,
+    isMobile: touch, deviceScaleFactor: touch ? 2 : 1
+  });
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("request", r => { if (/^https?:/.test(r.url())) errors.push(r.url()); });
+  page.setDefaultTimeout(7000);
+  await page.goto(url);
+  await page.evaluate(() => {
+    window.results = [];
+    document.addEventListener("shodo:result", e => window.results.push(e.detail));
+  });
+  const $ = selector => page.locator(selector);
+  const tap = selector => touch ? $(selector).tap() : $(selector).click();
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  async function stroke(points) {
+    const box = await $(".ink").boundingBox();
+    const xy = points.map(p => ({ x: box.x + box.width * p.x, y: box.y + box.height * p.y }));
+    const start = xy[0];
+    if (touch) {
+      await send("touchStart", [start]);
+      for (const p of xy.slice(1)) await send("touchMove", [p]);
+      await send("touchEnd", []);
+    } else {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      for (const p of xy.slice(1)) await page.mouse.move(p.x, p.y, { steps: 4 });
+      await page.mouse.up();
+    }
+  }
+  const write = async paths => { for (const path of paths) await stroke(path); };
+  const grade = async () => {
+    await tap(".finish");
+    await $(".grade").waitFor();
+    const detail = await page.evaluate(() => window.results.at(-1));
+    assert.equal(await $(".grade b").textContent(), String(detail.percent));
+    console.log(touch ? "touch" : "mouse", detail.character, detail.strokeCount, detail.percent, detail.hint);
+    return detail;
+  };
+  const screenshot = name => page.screenshot({ path: "artifacts/" + name + ".png" });
+  const pixels = (selector, color) => $(selector).evaluate((el, c) => {
+    const d = el.getContext("2d").getImageData(0,0,el.width,el.height).data;
+    let hits = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i+3] > 160 && (c === "red" ? d[i] > 155 && d[i+1] < 120 : d[i] < 70)) hits++;
+    }
+    return hits;
+  }, color);
+  return { page, $, tap, stroke, write, grade, screenshot, pixels, send };
+}
+
+async function desktop() {
+  const { page, $, tap, stroke, write, grade, screenshot, pixels } = await desk(1440, 900, false);
+  const tree = models[0].paths;
+  assert(await $(".finish").isDisabled());
+  assert(await $(".name").evaluate(el => el.naturalWidth > 0));
+  await screenshot("Shodo-Desk");
+  await tap(".help");
+  await tap("dialog button");
+  await tap(".play");
+  await page.waitForFunction(() => document.querySelector("main div").shadowRoot
+    .querySelector(".play").getAttribute("aria-pressed") === "false");
+  await tap(".trace");
+  assert(await $(".ghost").isVisible());
+  await stroke(tree[0]);
+  assert(await pixels(".ink") > 5000);
+  await tap(".undo");
+  assert.equal(await pixels(".ink"), 0);
+  await stroke(tree[0]);
+  await tap(".clear");
+  assert(await $(".finish").isDisabled());
+  await tap(".trace");
+  // Deliberately imperfect coordinates make the screenshot an actual practice run.
+  const freehand = [
+    [[.19,.36],[.27,.36],[.44,.35],[.55,.34],[.68,.325],[.78,.31]],
+    [[.48,.15],[.49,.22],[.50,.4],[.50,.66],[.49,.81],[.48,.89]],
+    [[.48,.38],[.44,.46],[.39,.55],[.32,.63],[.235,.70],[.105,.775]],
+    [[.535,.375],[.58,.46],[.65,.56],[.72,.63],[.79,.685],[.9,.725]]
+  ].map(s => s.map(([x,y]) => ({x,y})));
+  await write(freehand);
+  const result = await grade();
+  assert(result.percent > 75 && result.percent < 100);
+  assert.equal(result.traced, false);
+  await page.waitForTimeout(820);
+  assert(await pixels(".active", "red") > 20000);
+  await screenshot("Shodo-Result");
+  const saved = page.waitForEvent("download");
+  await tap(".save");
+  const file = await saved;
+  assert.equal(file.suggestedFilename(), "書の間-木.png");
+  assert((await readFile(await file.path())).length > 15000);
+  await tap(".retry");
+  await write(tree.slice(0, -1));
+  assert.equal((await grade()).passed, false);
+  assert.equal(await pixels(".active", "red"), 0);
+  await tap(".retry");
+  await write([...tree, tree[0]]);
+  assert.equal((await grade()).passed, false);
+  await tap(".retry");
+  await write([tree[1], tree[0], ...tree.slice(2)]);
+  assert.equal((await grade()).passed, false);
+  await tap(".next");
+  await write(models[1].paths);
+  assert.equal((await grade()).percent, 100);
+  await tap(".next");
+  await write(models[2].paths);
+  assert.equal((await grade()).percent, 100);
+  await tap(".next");
+  assert.equal(await $("[data-index='0']").getAttribute("aria-pressed"), "true");
+  await page.close();
+}
+
+async function mobile() {
+  const { page, $, tap, stroke, write, grade, screenshot, pixels, send } = await desk(390, 844, true);
+  await tap(".trace");
+  await send("touchStart", [{x:150,y:460}]);
+  await send("touchCancel", []);
+  assert(await $(".finish").isDisabled());
+  await write(models[0].paths);
+  const result = await grade();
+  assert(result.traced && result.percent >= 99, JSON.stringify(result));
+  await page.waitForTimeout(810);
+  assert(await pixels(".active", "red") > 20000);
+  await screenshot("Shodo-Touch");
+  await tap(".next");
+  await stroke(models[1].paths[0]);
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert(await pixels(".ink") > 5000);
+  await write(models[1].paths.slice(1));
+  assert((await grade()).percent >= 99);
+  await tap(".next");
+  await write(models[2].paths);
+  assert((await grade()).percent >= 99);
+  await page.waitForTimeout(810);
+  await screenshot("Shodo-Landscape");
+  await page.close();
+}
+
+async function layouts() {
+  const { page, $ } = await desk(1440,900,false);
+  for (const [width,height] of [[320,568],[360,640],[375,667],[390,844],[430,932],[568,320],
+    [667,375],[844,390],[915,412],[600,600],[700,720],[768,1024],[1024,768],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    const status = await $(".space").evaluate(el => {
+      const pad = el.querySelector(".ink").getBoundingClientRect();
+      const controls = [...el.querySelectorAll(".stage button")].map(b => b.getBoundingClientRect())
+        .filter(b => b.width && b.height);
+      return {
+        overflow: [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight],
+        clipped: controls.some(r => r.x < 0 || r.y < 0 || r.right > el.clientWidth + .5 || r.bottom > el.clientHeight + .5),
+        pad: Math.round(pad.width)
+      };
+    });
+    console.log(width, height, status);
+    if (status.clipped || Math.max(...status.overflow) > 1) errors.push([width, height, status]);
+  }
+  await page.close();
+}
+
+async function embed() {
+  const page = await browser.newPage({ viewport: { width: 1250, height: 800 } });
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("https://shodo.test/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/shodo.js") return route.fulfill({ path: "dist/shodo.js", contentType: "text/javascript" });
+    if (path === "/practice") return route.fulfill({ path: "index.html", contentType: "text/html" });
+    return route.fulfill({ contentType: "text/html", body: `
+      <!doctype html><meta charset="utf-8">
+      <section style="width:710px;height:650px;float:left"></section>
+      <iframe title="書道" width="390" height="710" src="/practice"></iframe>
+      <script type="module">
+        import { mount } from "./shodo.js";
+        const host = document.querySelector("section");
+        host.addEventListener("shodo:result", event => { window.heard = event.detail; });
+        window.game = mount(host, {character:"山", onResult: data => {window.data = data;}});
+      </script>
+    ` });
+  });
+  await page.goto("https://shodo.test/");
+  const game = page.locator("section");
+  assert.equal(await game.locator('[aria-pressed="true"]').textContent(), "山");
+  await game.locator(".ink").click();
+  await game.locator(".finish").click();
+  const [heard, data] = await page.evaluate(() => [window.heard, window.data]);
+  assert.deepEqual(heard, data);
+  assert.equal(data.percent, 0);
+  assert.equal(data.character, "山");
+  await page.evaluate(() => { window.game.reset(); window.game.select("川"); });
+  assert.equal(await game.locator('[aria-pressed="true"]').textContent(), "川");
+  await game.locator(".play").click();
+  await page.evaluate(() => window.game.destroy());
+  assert.equal(await game.locator(".ink").count(), 0);
+  const frame = page.frameLocator("iframe");
+  assert.equal(await frame.locator('[aria-pressed="true"]').textContent(), "木");
+  await frame.locator(".ink").click();
+  await frame.locator(".finish").click();
+  assert.equal(await frame.locator(".grade b").textContent(), "0");
+  console.log("ES module API and independent iframe OK");
+  await page.close();
+}
+
+try {
+  await Promise.all([desktop(), mobile(), layouts(), embed()]);
+  assert.deepEqual(errors, []);
+  console.log("Offline browser checks passed");
+} finally {
+  await browser.close();
+}

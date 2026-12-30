@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 760">
+  <defs>
+    <linearGradient id="stem" x2="1" y2="0">
+      <stop stop-color="#af9966"/><stop offset=".42" stop-color="#ebd499"/><stop offset="1" stop-color="#b99c5c"/>
+    </linearGradient>
+    <path id="leaf" d="M0 0Q19 -13 42 -14Q70 -15 115 2Q62 -4 43 -1Q16 4 0 0ZM10 -1Q38 -9 66 -6Q43 -11 10 -1" fill-rule="evenodd"/>
+    <g id="sprig" fill="url(#stem)">
+      <path d="M0 1Q58 -10 122 24Q59 -7 0 4Z"/>
+      <use href="#leaf" transform="translate(20 0) rotate(79) scale(.98 .84)"/>
+      <use href="#leaf" transform="translate(28 0) rotate(-28) scale(.91 .7)"/>
+      <use href="#leaf" transform="translate(44 3) rotate(50) scale(.75 .72)"/>
+      <use href="#leaf" transform="translate(53 6) rotate(32) scale(.98 .78)"/>
+      <use href="#leaf" transform="translate(76 9) rotate(-5) scale(.94 .68)"/>
+      <use href="#leaf" transform="translate(86 13) rotate(42) scale(.95 .79)"/>
+      <use href="#leaf" transform="translate(107 19) rotate(21) scale(.84 .63)"/>
+    </g>
+  </defs>
+  <g opacity=".47" fill="url(#stem)" transform="translate(25 -65) rotate(7)">
+    <path d="M5 -3H28Q24 81 31 145L7 147Q10 85 5 -3M7 151L31 150Q24 236 30 310L6 313Q10 228 7 151M6 317L30 315Q23 386 28 488L4 489Q11 417 6 317M3 493L29 492Q23 595 31 739H2Q8 596 3 493"/>
+    <path d="M2 146Q19 140 34 143L36 148 3 152ZM0 312Q20 306 35 311L35 315 1 319ZM0 488L34 486 33 492 3 493Z"/>
+    <path d="M26 311Q54 198 106 139L66 207Q40 257 34 310Z"/>
+    <use href="#sprig" transform="translate(60 205) rotate(-32) scale(1.14)"/>
+    <use href="#sprig" transform="translate(34 265) rotate(19) scale(.95)"/>
+    <use href="#sprig" transform="translate(91 159) rotate(-89) scale(.93)"/>
+  </g>
+  <g fill="url(#stem)">
+    <path d="M0 560Q25 457 80 374Q111 327 123 316Q83 371 63 407Q29 469 0 599Z"/>
+    <path d="M22 495Q73 441 144 427L89 445Q59 458 20 504Z"/>
+    <use href="#sprig" transform="translate(79 379) rotate(-24) scale(1.13)"/>
+    <use href="#sprig" transform="translate(57 417) rotate(99) scale(.79)"/>
+    <use href="#sprig" transform="translate(93 441) rotate(22) scale(.92)"/>
+    <use href="#leaf" transform="translate(123 319) rotate(-58) scale(.94 .69)"/>
+    <use href="#leaf" transform="translate(118 323) rotate(-26) scale(.8 .53)"/>
+    <use href="#leaf" transform="translate(42 468) rotate(62) scale(1.5 1.2)"/>
+    <use href="#leaf" transform="translate(32 494) rotate(89) scale(1.43 1.12)"/>
+  </g>
+</svg>

@@ -1,6 +1,5 @@
-qa/*
-!qa/scoring-results.txt
-!qa/draw.py
-!qa/mcp.py
+qa/
 *.rbxlx.lock
 .DS_Store
+node_modules/
+artifacts/
