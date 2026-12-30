@@ -30,7 +30,11 @@ async function desk(width, height, touch) {
   const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   async function stroke(points) {
     const box = await $(".ink").boundingBox();
-    const xy = points.map(p => ({ x: box.x + box.width * p.x, y: box.y + box.height * p.y }));
+    // Model space is a square centered vertically on the portrait sheet.
+    const xy = points.map(p => ({
+      x: box.x + box.width * p.x,
+      y: box.y + box.height / 2 + box.width * (p.y - 0.5)
+    }));
     const start = xy[0];
     if (touch) {
       await send("touchStart", [start]);
@@ -69,6 +73,16 @@ async function desktop() {
   const tree = models[0].paths;
   assert(await $(".finish").isDisabled());
   assert(await $(".name").evaluate(el => el.naturalWidth > 0));
+  // The lower paper margin is writable, beyond y = 1 in model space.
+  await stroke([{ x: 0.44, y: 1.09 }, { x: 0.56, y: 1.09 }]);
+  assert(await $(".ink").evaluate(el => {
+    const x = Math.floor(el.width / 2);
+    const y = Math.floor(el.height / 2 + 0.59 * el.width);
+    return el.getContext("2d").getImageData(x, y, 1, 1).data[3] > 160;
+  }), "Expected ink in the bottom margin");
+  await tap(".undo");
+  assert.equal(await pixels(".ink"), 0);
+  assert(await $(".finish").isDisabled());
   await screenshot("Shodo-Desk");
   await tap(".help");
   await tap("dialog button");
@@ -103,7 +117,10 @@ async function desktop() {
   await tap(".save");
   const file = await saved;
   assert.equal(file.suggestedFilename(), "書の間-木.png");
-  assert((await readFile(await file.path())).length > 15000);
+  const png = await readFile(await file.path());
+  assert(png.length > 15000);
+  assert.equal(png.toString("ascii", 12, 16), "IHDR");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1215, 1670]);
   await tap(".retry");
   await write(tree.slice(0, -1));
   assert.equal((await grade()).passed, false);
@@ -166,6 +183,12 @@ async function layouts() {
         pad: Math.round(pad.width)
       };
     });
+    for (const selector of [".paper.sample", ".paper.writing"]) {
+      const box = await $(selector).boundingBox();
+      assert(box && box.width > 0 && box.height > 0, selector + " must be visible");
+      assert(Math.abs(box.width - box.height * 243 / 334) <= 1,
+        `${width}x${height} ${selector} expected 243:334, saw ${box.width}x${box.height}`);
+    }
     console.log(width, height, status);
     if (status.clipped || Math.max(...status.overflow) > 1) errors.push([width, height, status]);
   }

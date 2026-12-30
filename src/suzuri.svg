@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="550" viewBox="0 0 184 550" fill="none">
+<defs>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="stone"><feTurbulence baseFrequency=".67" numOctaves="3" type="fractalNoise" seed="12"/><feColorMatrix type="saturate" values="0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  <linearGradient id="edge" x2=".85" y2="1">
+    <stop stop-color="#85837d"/><stop offset=".15" stop-color="#514f4e"/><stop offset=".43" stop-color="#252728"/><stop offset=".72" stop-color="#101012"/><stop offset="1" stop-color="#232324"/>
+  </linearGradient>
+  <linearGradient id="frame" x2=".5" y2="1">
+    <stop stop-color="#434343"/><stop offset=".27" stop-color="#26282a"/><stop offset=".54" stop-color="#3c3b3a"/><stop offset="1" stop-color="#252322"/>
+  </linearGradient>
+  <radialGradient id="slate" cx=".6" cy=".65" r=".65">
+    <stop stop-color="#313131"/><stop offset=".65" stop-color="#212123"/><stop offset=".92" stop-color="#1b1a1b"/><stop offset="1" stop-color="#0b0b0d"/>
+  </radialGradient>
+  <linearGradient id="pool" x1="0" x2=".28" y2="1">
+    <stop stop-color="#020305"/><stop offset=".37" stop-color="#060708"/><stop offset=".81" stop-color="#12151a"/><stop offset="1" stop-color="#050508"/>
+  </linearGradient>
+  <linearGradient id="shine" x2=".96" y2=".6">
+    <stop stop-color="#a5acb5" stop-opacity=".52"/><stop offset=".77" stop-color="#858a8c" stop-opacity=".06"/>
+  </linearGradient>
+  <radialGradient id="glaze" cx=".3" cy=".26" r=".78">
+    <stop stop-color="#fffffa"/><stop offset=".44" stop-color="#f3f0e6"/><stop offset=".76" stop-color="#d7d6cf"/><stop offset=".89" stop-color="#b5b4ac"/><stop offset="1" stop-color="#6c6c72"/>
+  </radialGradient>
+  <linearGradient id="brass">
+    <stop stop-color="#976731"/><stop offset=".35" stop-color="#ecc889"/><stop offset=".77" stop-color="#9b702f"/><stop offset="1" stop-color="#d4a567"/>
+  </linearGradient>
+  <g id="blossom">
+    <path d="M0-1C-15-9-5-17 0-14C6-16 13-9 0-1M1-1C6-17 20-7 14-1C14 5 9 6 1-1M1 0Q21 4 10 13Q1 17 1 0M-1 0Q4 18-10 13Q-20 7-1 0M-2 0Q-18 10-16-4Q-15-15-2 0" fill="#244c7b"/>
+    <path d="m-5-4 9 8m-3-9-3 9M4-3l-9 6" stroke="#e7e6d8"/>
+    <circle r="2" fill="#f5f3e6"/>
+  </g>
+</defs>
+<!-- Porcelain water dropper -->
+<g transform="translate(85 77)">
+  <ellipse cx="7" cy="10" rx="40" ry="38" fill="#03090c" opacity=".72" filter="url(#shadow)"/>
+  <path d="M-38 0Q-42-22-17-33C3-43 7-33 26-34L42-41Q46-44 47-38Q38-30 38-13C50 24 23 42-1 41Q-40 40-38 0Z" fill="url(#glaze)"/>
+  <path d="M27-25Q38-33 45-40" stroke="#f7f5eb" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="45" cy="-40" rx="2.3" ry="1.4" transform="rotate(36 45 -40)" fill="#2a323e"/>
+  <circle r="35" stroke="#385475" stroke-width="1.5"/>
+  <circle r="32.5" stroke="#31547e" stroke-width=".6"/>
+  <path d="M-17 26Q-12-6-28-13M-15 14Q4-2 20-5M4 0Q17-11 8-24M-12 15Q0 20 10 22" stroke="#2b4b6e" stroke-width="1.65"/>
+  <path d="M-14 9Q-6 3-9-10Q-17-6-14 9M11-6Q27-10 23-20Q12-17 11-6M1 3Q16 11 21 3Q15-2 1 3" fill="#355f8a"/>
+  <use href="#blossom" transform="translate(-18 -8) scale(.8)"/>
+  <use href="#blossom" transform="translate(9 -17) scale(.64)"/>
+  <use href="#blossom" transform="translate(11 19) scale(.53)"/>
+  <circle r="4.5" fill="#f9f9f2" stroke="#31547e"/>
+  <circle r="2.5" fill="#23262b"/>
+  <path d="M-28-15Q-23-27-12-29" stroke="#fff" opacity=".77" stroke-width="3" stroke-linecap="round"/>
+</g>
+<!-- Decorated ink stick on a lacquer rest -->
+<g transform="translate(23 146)">
+  <rect x="5" y="5" width="137" height="53" rx="8" fill="#030507" opacity=".85" filter="url(#shadow)"/>
+  <rect width="135" height="52" rx="6" fill="#321d18" stroke="#150f0b" stroke-width="2"/>
+  <rect x="1" y="1" width="133" height="46" rx="5" fill="#6a3626" stroke="#995c42"/>
+  <rect x="6" y="5" width="123" height="37" rx="4" fill="#2e1915" stroke="#381c17" stroke-width="2"/>
+  <rect x="11" y="8" width="113" height="34" rx="1" fill="#090a0a"/>
+  <path d="M11 8H123L119 36H11Z" fill="url(#frame)" stroke="#757169" stroke-width=".8"/>
+  <path d="M14 10H119L117 34H14Z" fill="#19191a"/>
+  <path d="M20 13H108M20 31H108" stroke="url(#brass)" stroke-width=".72"/>
+  <g stroke="url(#brass)" stroke-width="1.25" stroke-linecap="round">
+    <path d="M23 24Q40 30 43 21C48 8 65 30 72 21Q80 14 96 21M39 25Q59 21 58 27C57 31 49 29 52 26M73 20C69 12 57 16 62 19"/>
+    <path d="M32 28Q34 17 41 18L37 25M78 19Q89 16 91 27L80 23M92 20Q103 15 109 23Q96 25 92 20Z"/>
+  </g>
+  <circle cx="28" cy="20" r="3.5" fill="#ba7530"/>
+</g>
+<!-- Cut stone, sloping grinding surface and the well of wet ink -->
+<g transform="translate(9 226)">
+  <rect x="5" y="8" width="164" height="263" rx="11" fill="#03080a" opacity=".87" filter="url(#shadow)"/>
+  <rect y="3" width="163" height="264" rx="8" fill="#101012" stroke="#06080a"/>
+  <rect width="163" height="259" rx="6.5" fill="url(#frame)" stroke="url(#edge)" stroke-width="3"/>
+  <path d="M1 251V9Q1 1 9 1H156" stroke="#bbb6ac" opacity=".45" stroke-width="1.1"/>
+  <rect x="11" y="12" width="141" height="235" rx="12" fill="url(#slate)" stroke="#0c0d0f" stroke-width="2"/>
+  <path d="M152 20V232Q152 248 138 248H24Q16 248 14 242" stroke="#a7a399" opacity=".47" stroke-width="2"/>
+  <path d="M15 238V124Q15 86 48 84H113Q147 86 147 121V237" stroke="#080909" stroke-width="5"/>
+  <path d="M20 235V125Q18 89 50 88H115Q142 89 143 118V236" stroke="#b2aaa2" stroke-width="1.6" opacity=".2"/>
+  <rect width="162" height="259" rx="7" fill="#7a716a" filter="url(#stone)" opacity=".19"/>
+  <ellipse cx="76" cy="171" rx="45" ry="59" fill="#171619" opacity=".22"/>
+  <path d="M30 190C28 131 49 114 89 118C145 121 149 213 87 222M40 160C58 116 109 131 119 148" stroke="#7a7470" stroke-width="1.45" opacity=".1"/>
+  <path d="M13 25Q13 14 28 14H135Q151 14 150 30V109Q147 83 118 82H55Q17 82 13 112Z" fill="url(#pool)"/>
+  <path d="M16 66L61 16H118L60 80Q35 80 16 96Z" fill="url(#shine)" opacity=".37"/>
+  <path d="M18 28Q17 17 28 17H113M145 34V62" stroke="#b6c3c7" stroke-width="1.4" stroke-linecap="round" opacity=".41"/>
+  <path d="M15 107Q18 81 54 81H118Q145 82 148 101" stroke="url(#shine)" stroke-width="2"/>
+  <path d="M21 97Q33 81 55 84H101" stroke="#8c8c92" opacity=".41" stroke-width="1.2"/>
+  <g fill="#050508" stroke="#777e88" stroke-width=".65">
+    <circle cx="26" cy="32" r="2"/><circle cx="31" cy="27" r="1.5"/><circle cx="24" cy="25" r="1"/><circle cx="139" cy="74" r="1.7"/>
+  </g>
+</g>
+</svg>

@@ -21,10 +21,11 @@ export const markup = `
     </header>
     <div class="desk">
       <div class="paper sample">
-        <div class="square">
+        <div class="sheet">
           <canvas class="model" aria-label="お手本"></canvas>
         </div>
-        ${weight}<span class="label">お手本</span>
+        <span class="label">お手本</span>
+        <i class="seal" aria-hidden="true"></i>
       </div>
       <div class="tools">
         <div class="practice">
@@ -37,15 +38,16 @@ export const markup = `
         </div>
       </div>
       <div class="paper writing">
-        <div class="square">
+        <div class="sheet">
           <canvas class="ghost" aria-hidden="true" hidden></canvas>
           <canvas class="ink" aria-label="半紙"></canvas>
           <canvas class="active" aria-hidden="true"></canvas>
           <span class="prompt">ここに書く</span>
           <span class="count"></span>
         </div>
-        ${weight}<span class="label">半紙</span>
+        ${weight}${weight}
       </div>
+      <div class="utensils" aria-hidden="true"><i class="brushes"></i><i class="suzuri"></i></div>
       <div class="actions">
         <div class="writing-tools">
           <button class="undo">${undo}一画戻す</button>

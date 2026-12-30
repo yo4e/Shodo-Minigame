@@ -12,8 +12,9 @@
   --gold: #e1c590;
   --red: #be4027;
   --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif CJK JP", serif;
-  --gap: clamp(16px, 2.4cqw, 36px);
-  --width: min(80cqw, 1136px, max(560px, calc((100cqh - 218px) * 1.83 + var(--gap))));
+  --gap: clamp(28px, 3.8cqw, 64px);
+  --sheet: min(31cqw, calc((100cqh - 229px) * .72754), 552px);
+  --width: calc(var(--sheet) * 2.66 + var(--gap) * 2);
   --ui: clamp(14px, 1.28cqw, 18px);
   position: relative;
   height: 100%;
@@ -97,101 +98,131 @@ nav button[aria-pressed=true] {
   box-shadow: 0 2px 4px #0a151873, inset 0 0 0 3px var(--red), inset 0 0 0 4px #ffe7b34f;
 }
 .desk {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "sample writing" "tools actions";
-  gap: clamp(15px, 2.55cqh, 30px) var(--gap);
   position: relative;
+  display: grid;
+  grid-template-columns: var(--sheet) var(--sheet) calc(var(--sheet) * .66);
+  grid-template-areas: "sample writing implements" "tools actions .";
+  gap: clamp(26px, 3.9cqh, 45px) var(--gap);
 }
-.desk::after {
-  content: "";
-  position: absolute;
-  top: -2%;
-  width: 13%;
-  height: 94%;
-  max-width: calc(50cqw - 50% - 6px);
-  left: calc(100% + 4px);
-  background: url(./fude.svg) center center / contain no-repeat;
+.utensils {
+  grid-area: implements;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-self: stretch;
   pointer-events: none;
 }
+.brushes { background: url(./fude.svg) center / contain no-repeat }
+.suzuri { background: url(./suzuri.svg) center / contain no-repeat }
 .sample { grid-area: sample }
 .writing { grid-area: writing }
 .tools { grid-area: tools }
 .actions { grid-area: actions }
 .actions, .tools { container: controls / inline-size }
 .paper {
-  --base: #f7f3e6;
   position: relative;
+  isolation: isolate;
   container-type: inline-size;
-  aspect-ratio: 1 / 1.085;
   width: 100%;
-  background: var(--paper), radial-gradient(ellipse at 22% 12%, #fffdf5b3, transparent 71%),
-    linear-gradient(128deg, #efe7d2, var(--base) 13%, var(--base) 83%, #f3eedc);
-  color: #746856;
-  box-shadow: inset 0 0 12px #b4925815, 0 1px 1px #12222a, 1px 3px #ede7d4, 1px 5px 6px #070f1673, 3px 10px 22px #0b141b45;
+  aspect-ratio: 243 / 334;
+  align-self: center;
 }
-.paper::before {
-  content: "";
+.sheet, .sample::before, .sample::after {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% -30%, #b7976333, transparent 47%);
+  background: var(--paper), radial-gradient(ellipse at 22% 10%, #fffdf6ba, transparent 76%),
+    linear-gradient(125deg, #f2eddf, #faf8f0 41%, #f8f6eb 79%, #f3eedf);
+  box-shadow: inset 0 0 10px #b4925813, .4px .6px 1px #100e0c40, 1px 3px 5px #13131344;
 }
-.square { position: absolute; width: 100%; aspect-ratio: 1; bottom: .7%; left: 0 }
-.square::before, .square::after {
-  position: absolute;
+.sample::before, .sample::after {
   content: "";
-  pointer-events: none;
-  opacity: .68;
-  color: #b8a889;
+  z-index: -1;
+  transform: rotate(-1.45deg) translate(-.38%,.65%);
+  background: var(--paper), #eae6d9;
+  box-shadow: 2px 3px 7px #07101469;
 }
-.square::before { left: 5%; top: 50%; width: 90%; border-top: 1px dashed }
-.square::after { left: 50%; top: 5%; height: 90%; border-left: 1px dashed; z-index: 0 }
-.sample .square::before, .sample .square::after { opacity: .42 }
-canvas { position: absolute; width: 100%; height: 100%; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply }
+.sample::after {
+  transform: rotate(.85deg) translate(.48%,.25%);
+  background: var(--paper), #f5f0e4;
+}
+.writing::before {
+  content: "";
+  position: absolute;
+  inset: -3.35% -4.6%;
+  background: var(--felt), linear-gradient(130deg, #21232a, #121418 77%, #191b20);
+  border-radius: 2px;
+  box-shadow: inset 0 0 2px #8379696b, 1px 3px 6px #0410146b;
+}
+.writing .sheet::before, .writing .sheet::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  opacity: .54;
+}
+.writing .sheet::before {
+  top: 50%; width: 100%; height: 2px;
+  background: linear-gradient(#97835b68 50%, #fff);
+}
+.writing .sheet::after {
+  left: 50%; height: 100%; width: 2px;
+  background: linear-gradient(90deg, #97835b68 50%, #fff);
+}
+canvas { position:absolute; width:100%; height:100%; inset:0; z-index:1; pointer-events:none; mix-blend-mode:multiply }
 .ink { pointer-events: auto; touch-action: none; cursor: crosshair }
 .ghost { opacity: .146 }
 .done .ink { pointer-events: none }
-.done .square::after, .done .square::before { opacity: 0 }
+.writing.done .sheet::before, .writing.done .sheet::after { opacity: 0 }
 .label {
   position: absolute;
-  top: -1px;
-  left: 5.5%;
-  width: 7.8%;
-  padding: 3.3% 0 3.8%;
   display: flex;
   align-items: center;
-  writing-mode: vertical-rl;
-  font-size: 3.8cqw;
-  letter-spacing: .17em;
-  background: linear-gradient(90deg, #223843, #334952 70%, #2b404a);
-  color: #fff6e4;
-  line-height: 1;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.2cqw), 0 100%);
-  pointer-events: none;
-  z-index: 2;
+  gap: 3.3cqw;
+  left: 50%; transform: translateX(-50%);
+  top: 6.3%;
+  color: #695e4f;
+  font-size: max(11px, 4.45cqw);
+  letter-spacing: .23em;
+  white-space: nowrap;
 }
-.writing .label { background: linear-gradient(90deg, #a93521, #c5492e 65%, #b84024) }
+.label::before, .label::after {
+  content: "";
+  width: 8cqw; height: 1px;
+  background: #b09a6aa6;
+}
+.label::before { margin-right: .23em }
+.seal {
+  position: absolute;
+  bottom: 6%;
+  left: 10.5%;
+  width: 9%;
+  aspect-ratio: 1;
+  background: url(./seal.svg) center / contain no-repeat;
+  transform: rotate(-4deg);
+  mix-blend-mode: multiply;
+}
 .weight {
   position: absolute;
-  top: 4%;
-  left: 23.5%;
-  width: 53%;
-  height: 4.3%;
-  border-radius: 3px;
+  top: 4.4%;
+  width: 34%;
+  height: 3.4%;
+  left: -7.15%;
+  z-index: 2;
+  transform: rotate(-37deg);
+  border-radius: 2px;
   pointer-events: none;
-  background: linear-gradient(#171b1e, #55595a 9%, #393e40 18%, #2a2f30 39%, #202224 65%, #101214 74%, #1e2022 94%, #000);
-  box-shadow: 0 1px 1px #0009, 0 .6cqw .8cqw #3f301c72, .3cqw 1.15cqw 1.9cqw #3f301c40;
+  background: linear-gradient(#15171a, #646568 9%, #44484b 17%, #33363a 25%, #27292a 60%, #17181c 73%, #101113 80%, #1c1d1e 94%, #000);
+  box-shadow: 0 1px 1px #0009, 0 .55cqw .7cqw #30210975, .25cqw 1cqw 1.36cqw #20160860;
 }
+.weight + .weight { left: auto; right: -7.15%; transform: rotate(37deg) }
 .weight::before, .weight::after {
   position: absolute;
   content: "";
   top: 0;
-  width: 5.5%;
+  width: 5%;
   height: 100%;
   background: linear-gradient(90deg, #42311a66, transparent 16% 82%, #28130077),
     linear-gradient(#785930, #ffe5a7 11%, #c69f5b 24%, #a17a44 60%, #50371e 77%, #75542c 96%, #2a1f17);
   box-shadow: inset 0 0 1px #211507, 1px 0 1px #16110c;
-  border-radius: 2px;
+  border-radius: 1px;
 }
 .weight::before { left: -.25% }
 .weight::after { right: -.25% }
@@ -202,20 +233,25 @@ canvas { position: absolute; width: 100%; height: 100%; inset: 0; z-index: 1; po
   background: linear-gradient(90deg, transparent, #fff1cf16, transparent);
 }
 .prompt, .count {
-  position: absolute; z-index: 1; pointer-events: none;
-  color: #8a7d66;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  color: #837964;
   letter-spacing: .13em;
 }
 .prompt {
   top: 50%; left: 50%;
   transform: translate(-50%,-50%);
-  background: var(--paper), #f9f6eb;
-  font-size: 4.3cqw;
+  text-shadow: 0 0 .3em #faf8f0;
+  font-size: max(12px,4.5cqw);
   line-height: 1.9;
-  padding: 0 .85em;
-  border-radius: 50%;
+  padding: 0 .75em;
+  background: var(--paper), #faf8f0;
+  border-radius: 48%;
+  white-space: nowrap;
 }
-.count { bottom: 3.4%; right: 4.75%; font-size: max(12px,3.25cqw); font-variant-numeric: tabular-nums }
+.count { bottom: 4%; right: 6%; font-size: max(11px,3.85cqw); font-variant-numeric: tabular-nums }
+
 .practice, .result, .writing-tools, .finished-tools {
   height: 100%;
   display: flex;
@@ -272,99 +308,145 @@ dialog::backdrop { background: #09161bbb }
 }
 
 @container board (max-width: 955px) {
-  .space { --width: min(94cqw, max(540px, calc((100cqh - 185px) * 1.82 + var(--gap)))) }
-  .desk::after { display: none }
+  .space {
+    --sheet: min(35.6cqw, calc((100cqh - 195px) * .72754));
+    --width: calc(2.33 * var(--sheet) + 2 * var(--gap));
+    --ui: 14px;
+  }
+  .desk { grid-template-columns: var(--sheet) var(--sheet) calc(var(--sheet) * .33) }
+  .utensils { grid-template-columns: 100% }
+  .suzuri { display:none }
   .main { padding-inline: 1em }
   .result { gap: .7em }
 }
-@container board (max-width: 765px) {
-  .space { --ui: 13px }
+@container board (max-height: 730px) {
+  .space { --sheet: min(32cqw, calc((100cqh - 165px) * .72754)); --ui: 14px }
+  .stage { margin: 12px 0 }
+  header { margin-bottom: 24px }
+  .desk { row-gap: 24px }
+  nav button { --d: 45px }
+  .name { width: 140px }
+}
+@container board (max-width: 765px) or (max-height: 600px) {
+  .space {
+    --sheet: min(43cqw, calc((100cqh - 160px) * .72754));
+    --width: calc(2 * var(--sheet) + var(--gap));
+    --ui: 13px;
+  }
+  .desk { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "sample writing" "tools actions" }
+  .utensils { display:none }
   .main { padding: .5em .88em }
-  .main svg { display: none }
-  .result { flex-direction: column; gap: 4px }
+  .main svg { display:none }
+  .result { flex-direction: column; gap: 3px }
   .grade b { font-size: 2em }
   .practice { gap: 1em }
-  nav::before, nav::after { display: none }
+  nav::before, nav::after { display:none }
 }
-@container board (max-height: 555px) and (min-width: 560px) {
-  .space { --width: min(94cqw, max(406px, calc((100cqh - 134px) * 1.84 + var(--gap)))); --ui: 13px }
-  .stage { margin: 6px 0 }
-  .desk { row-gap: 9px }
-  header { margin-bottom: 8px }
-  nav button { --d: 40px; min-height: 40px }
-  .main { padding: .5em .95em; min-height: 43px }
-  .main svg { display: none }
-  .name { width: 115px }
-  .practice { gap: 1em }
-  .result { gap: .55em }
-  .grade b { font-size: 1.75em }
+@container controls (max-width: 390px) {
+  .writing-tools, .finished-tools { font-size: clamp(12px,4.18cqw,16px); gap: 4px }
+  .writing-tools .main, .finished-tools .main { padding-inline: 1em }
 }
-@container board (max-width: 559px) or ((max-width: 900px) and (max-aspect-ratio: 4/5)) {
-  .space { --width: min(91cqw, max(268px, calc((100cqh - 199px) * .655))); --ui: clamp(13px, 3.95cqw, 17px) }
-  .stage { margin: 13px 0 }
-  .desk::after { display: none }
-  .desk {
-    grid-template-areas: "sample tools" "writing writing" "actions actions";
-    grid-template-columns: 39% 1fr;
-    row-gap: clamp(14px, 2.5cqh, 24px);
-  }
-  .name { width: min(100%, 30cqw) }
-  .help span { display: none }
-  .help { min-width: 36px; margin-right: -3px }
-  .help svg { width: 24px; height: 24px }
-  nav { gap: clamp(7px, 2.5cqw, 13px) }
-  nav button { --d: clamp(40px, 11cqw, 54px); min-height: 40px }
-  header { grid-template-columns: 1fr auto .4fr; margin-bottom: clamp(14px, 2.3cqh, 24px) }
-  .practice, .result { flex-direction: column; align-items: flex-start; justify-content: center; width: fit-content; margin: auto; gap: .65em }
-  .sample .label { width: 12%; font-size: 6.7cqw }
-  .sample .weight { display: none }
-  .sample .square { width: 97%; left: 3%; bottom: 2% }
-  .grade b { font-size: 2.4em }
-  .hint { text-align: center; font-size: .95em }
-  .main { padding-inline: 1.15em; min-height: 46px }
-  .writing-tools button, .finished-tools button { gap: .35em }
-  .space::before { opacity: .2; background-size: auto 105cqw }
-}
-@container board (max-width: 355px) {
-  .space { --width: min(93cqw, max(265px, calc((100cqh - 170px) * .655))); --ui: 13px }
-  .practice { gap: 2px }
-  .main { padding-inline: .95em }
-  .desk { row-gap: 12px }
-}
-@container board (max-height: 645px) and (max-width: 559px) {
-  .stage { margin: 7px 0 }
-  .space { --ui: 13px; --width: min(92cqw, max(265px, calc((100cqh - 159px) * .655))) }
-  .desk { row-gap: 11px }
-  header { margin-bottom: 10px }
-  .practice { gap: 1px }
-  nav button { --d: 40px }
-}
-@container board (max-height: 380px) and (min-width: 560px) {
-  .space { --ui: 12px; --width: min(91cqw, max(401px, calc((100cqh - 109px) * 1.84 + var(--gap)))) }
-  .stage { margin: 3px 0 }
-  .actions svg, .practice svg, nav::before, nav::after { display: none }
-  .save svg { display: block }
-  .result { flex-direction: column; gap: 1px }
-  .desk { row-gap: 5px }
-  .help, .main, button { min-height: 38px }
-  nav button { --d: 36px; min-height: 36px }
-  .name { width: 94px }
-  .main { padding-inline: .76em }
-}
-@container controls (max-width: 328px) {
-  .writing-tools, .finished-tools { font-size: min(4.65cqw, 14px) }
+@container controls (max-width: 338px) {
   .writing-tools .main svg, .finished-tools .main svg { display: none }
-  .writing-tools .main, .finished-tools .main { padding-inline: .96em }
-  .writing-tools, .finished-tools { gap: 4px }
+  .writing-tools, .finished-tools { font-size: clamp(12px,4.52cqw,14px) }
+  .practice { font-size: 14px }
+  .result { flex-direction: column; gap: 1px }
+  .grade b { font-size: 1.8em }
 }
-@container controls (max-width: 256px) {
+@container controls (max-width: 268px) {
   .writing-tools, .finished-tools { font-size: 12px }
   .writing-tools button svg, .finished-tools .retry svg { display: none }
-  .practice { font-size: max(13px, var(--ui)) }
-  .result { flex-direction: column; gap: 1px }
+  .writing-tools .main, .finished-tools .main { padding-inline: .83em }
+  .practice { font-size: 13px }
 }
-@container controls (max-width: 225px) {
-  .writing-tools .main, .finished-tools .main { padding-inline: .72em }
+/* Portrait phones and tablets: the example, controls and tools share a row. */
+@container board (max-width: 559px) or ((max-width: 970px) and (max-aspect-ratio: 4/5)) {
+  .space {
+    --width: min(86cqw, max(230px, calc((100cqh - 175px) * .538)));
+    --ui: clamp(13px, 3.95cqw, 17px);
+  }
+  .stage { margin: 10px 0 }
+  .desk {
+    grid-template-areas: "sample tools implements" "writing writing writing" "actions actions actions";
+    grid-template-columns: 30% 1fr 22%;
+    row-gap: clamp(17px, 2.65cqh, 32px);
+    column-gap: 2%;
+  }
+  .utensils { display:grid; grid-template-columns: 44% 56% }
+  .suzuri { display:block }
+  .name { width: min(100%, 30cqw) }
+  .help span { display:none }
+  .help { min-width: 33px; margin-right: -4px }
+  .help svg { width: 23px; height: 23px }
+  nav { gap: clamp(6px, 2.3cqw, 12px) }
+  nav button { --d: clamp(38px, 10.6cqw, 54px); min-height: 38px }
+  nav::before, nav::after { display:none }
+  header { grid-template-columns: 1fr auto .4fr; margin-bottom: clamp(12px, 1.95cqh, 23px); gap: 3% }
+  .practice, .result {
+    flex-direction: column;
+    justify-content: center;
+    width: fit-content;
+    align-items: flex-start;
+    margin: auto;
+    gap: .3em;
+  }
+  .practice { font-size: clamp(12px, 10cqw, 16px) }
+  .sample .label { font-size: clamp(9px, 8.5cqw, 15px); top: 3% }
+  .sample .seal { width: 12%; bottom: 4% }
+  .grade { gap: 2px; font-size: .9em }
+  .grade b { font-size: 2.25em }
+  .hint { text-align: center; font-size: .85em }
+  .main { min-height: 46px }
+  .writing-tools button, .finished-tools button { gap: .35em }
+  .space::before { opacity: .2; background-size: auto 105cqw }
+  .actions { margin: 0 -3% }
+}
+@container board (max-height: 705px) and (max-width: 559px) {
+  .space { --ui: 13px; --width: min(86cqw, max(230px, calc((100cqh - 145px) * .552))) }
+  .stage { margin: 6px 0 }
+  .desk { row-gap: 16px; grid-template-columns: 30% 1fr 13% }
+  .utensils { grid-template-columns: 100% }
+  .suzuri { display:none }
+  .main { min-height: 42px }
+  header { margin-bottom: 9px }
+  .practice { gap: 0 }
+  nav button { --d: 37px; min-height: 37px }
+  .help { min-width: 30px; min-height: 38px }
+}
+/* A short landscape display keeps the full height available to the brush. */
+@container board (max-height: 513px) and (min-width: 560px) {
+  .space {
+    --ui: clamp(12px,1.8cqw,15px);
+    --sheet: min(28.2cqw, 64cqh);
+    --gap: min(3.2cqw, 6.6cqh);
+    --aside: min(15.4cqw, 33cqh);
+    --width: calc(2 * var(--sheet) + 3 * var(--gap) + 2 * var(--aside));
+  }
+  .stage {
+    margin: 0;
+    display:grid;
+    grid-template-columns: var(--aside) var(--sheet) var(--sheet) var(--aside);
+    grid-template-rows: auto auto;
+    column-gap: var(--gap);
+    grid-template-areas: "head sample writing tools" "head sample writing actions";
+  }
+  .desk { display:contents }
+  header { display:flex; flex-direction:column; grid-area:head; justify-content:space-between; margin: 0 }
+  .name { width:100%; max-width: 147px }
+  nav { flex-direction:column; gap: 2.2cqh }
+  nav button { --d: clamp(38px, 12cqh, 51px); min-height: 38px }
+  .tools, .actions { container-type:normal; align-self:center }
+  .practice, .result, .writing-tools, .finished-tools { flex-direction:column; gap:1.2cqh; height:auto; justify-content:center; font-size:var(--ui) }
+  .grade { flex-wrap:wrap; justify-content:center; gap: 2px }
+  .grade b { font-size: 1.8em }
+  .hint { text-align:center }
+  .practice svg, .trace i, .actions svg { display:none }
+  .trace[aria-checked=true] { background:#ba442d; border-radius:3px }
+  .save svg { display:block }
+  button { min-height: min(10.5cqh, 47px); letter-spacing:0 }
+  .main { padding: .4em .55em; width:100% }
+  .practice, .writing-tools, .finished-tools { align-items:stretch }
+  .trace, .play { box-shadow: inset 0 0 0 1px #f0d39c73; border-radius: 3px }
 }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none }

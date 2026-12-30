@@ -8,14 +8,26 @@ import styles from "./style.css";
 
 export { score, models };
 
+// 243 × 334 mm at five pixels per millimetre. A square centred in the
+// sheet keeps the brush, reference, scoring and red circle undistorted.
+const sheetWidth = 1215;
+const sheetHeight = 1670;
+const scale = sheetWidth / 1000;
+const margin = (sheetHeight - sheetWidth) / 2;
 function surface(canvas) {
-  canvas.width = canvas.height = 1200;
+  canvas.width = sheetWidth;
+  canvas.height = sheetHeight;
   const ctx = canvas.getContext("2d");
-  ctx.scale(1.2, 1.2);
+  ctx.setTransform(scale, 0, 0, scale, 0, margin);
   return ctx;
 }
 
-const wipe = ctx => ctx.clearRect(0, 0, 1000, 1000);
+function wipe(ctx) {
+  ctx.save();
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, sheetWidth, sheetHeight);
+  ctx.restore();
+}
 const limit = n => Math.max(0, Math.min(1, n));
 
 function paintStroke(ctx, stroke, seed, live = false) {
@@ -87,7 +99,10 @@ export function mount(container, { character = "木", onResult } = {}) {
     cancelAnimationFrame(demoFrame);
     demoFrame = null;
     wipe(sample);
-    sample.drawImage(ghost.canvas, 0, 0, 1000, 1000);
+    sample.save();
+    sample.resetTransform();
+    sample.drawImage(ghost.canvas, 0, 0);
+    sample.restore();
   }
 
   function showDemo() {
@@ -160,7 +175,7 @@ export function mount(container, { character = "木", onResult } = {}) {
   function point(e, box) {
     return {
       x: limit((e.clientX - box.left) / box.width),
-      y: limit((e.clientY - box.top) / box.height),
+      y: .5 + (limit((e.clientY - box.top) / box.height) - .5) * sheetHeight / sheetWidth,
       time: e.timeStamp,
       pressure: e.pointerType === "pen" && e.pressure > 0 ? e.pressure : undefined
     };
@@ -238,7 +253,8 @@ export function mount(container, { character = "木", onResult } = {}) {
 
   function saveArt() {
     const sheet = document.createElement("canvas");
-    sheet.width = sheet.height = pad.width;
+    sheet.width = sheetWidth;
+    sheet.height = sheetHeight;
     const ctx = sheet.getContext("2d");
     ctx.fillStyle = "#faf7eb";
     ctx.fillRect(0, 0, sheet.width, sheet.height);
