@@ -1,0 +1,6 @@
+qa/*
+!qa/scoring-results.txt
+!qa/draw.py
+!qa/mcp.py
+*.rbxlx.lock
+.DS_Store

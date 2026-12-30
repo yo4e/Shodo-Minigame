@@ -1,0 +1,1 @@
+木: exact 100, reversed order 10, empty 0, noise 1 | 山: exact 100, reversed order 37, empty 0, noise 1 | 川: exact 100, reversed order 33, empty 0, noise 1
