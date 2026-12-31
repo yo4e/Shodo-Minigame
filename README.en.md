@@ -1,6 +1,6 @@
 # Shodo Minigame (書の間)
 
-[Play in English](https://yo4e.github.io/Shodo-Minigame/?lang=en) · [Download v1.0.0 ZIP](https://github.com/yo4e/Shodo-Minigame/releases/download/v1.0.0/Shodo-Minigame-v1.0.0.zip) · [日本語](README.md)
+[Play in English](https://yo4e.github.io/Shodo-Minigame/?lang=en) · [Download v1.0.0 ZIP](https://github.com/yo4e/Shodo-Minigame/releases/download/v1.0.0/Shodo-Minigame-v1.0.0.zip) · [日本語](README.md#日本語)
 
 *Shodō* (書道) is the traditional Japanese art of writing with brush and ink. Choose from 30 prompts and try each stroke on virtual *hanshi*, the thin paper used for calligraphy.
 
