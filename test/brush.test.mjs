@@ -70,3 +70,30 @@ test("lifting the brush preserves the live stroke's shaft and sweep", () => {
     }
   }
 });
+
+test("a short diagonal dot keeps its rounded stop despite a small sideways tail", () => {
+  const dot = prepare([{ x: .3, y: .33 }, { x: .4, y: .44 }, { x: .46, y: .44 }]);
+  const peak = Math.max(...dot.map(width));
+  assert.ok(peak > 3 * width(dot.at(-1)));
+  assert.ok(width(dot.at(-1)) > 10);
+  assert.ok(width(dot[0]) < width(dot.at(-1)));
+});
+
+test("small tremors soften without moving the stroke to the guide", () => {
+  const points = Array.from({ length: 41 }, (_, i) => ({
+    x: .1 + .02 * i, y: .71 + .009 * Math.sin(i * 1.72)
+  }));
+  const line = prepare(points);
+  const middle = line.filter(p => p.t > .25 && p.t < .75);
+  assert.ok(middle.every(p => Math.abs(p.y - 710) < 3));
+  assert.equal(line.at(-1).y, points.at(-1).y * 1000);
+});
+
+test("a right sweep steadily narrows from its heel, even without pen pressure", () => {
+  const path = prepare(tree.paths[3]);
+  const widthAt = t => width(path[Math.floor(t * (path.length - 1))]);
+  assert.ok(widthAt(.72) > widthAt(.82));
+  assert.ok(widthAt(.82) > widthAt(.9));
+  assert.ok(widthAt(.9) > widthAt(.97));
+  assert.ok(widthAt(1) < 2);
+});

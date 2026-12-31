@@ -14,7 +14,7 @@ const chevron = icon('<path d="m8 4 8 8-8 8"/>');
 const close = icon('<path d="m5 5 14 14M19 5 5 19"/>');
 const text = key => `<span data-word="${key}"></span>`;
 const closeButton = `<form method="dialog"><button class="dismiss" data-label="close">${close}</button></form>`;
-const catalog = [1,2,3,4].map(level => `
+const catalog = [...new Set(models.map(model => model.level))].map(level => `
   <section>
     <h3><small>0${level}</small><span data-level="${level}"></span></h3>
     <div class="tiles">${models.map((m,i) => m.level === level ?
@@ -54,7 +54,7 @@ export const markup = `
         </div>
         <div class="result" role="status" hidden>
           <div class="grade">${text("grade")}<b></b><small>%</small></div>
-          <span class="hint"></span>
+          <div class="feedback"><div class="parts"></div><span class="hint"></span></div>
         </div>
       </div>
       <div class="paper writing">
@@ -64,6 +64,7 @@ export const markup = `
           <canvas class="active" aria-hidden="true"></canvas>
           <span class="prompt" data-word="prompt"></span>
           <span class="count"></span>
+          <button class="imprint" data-label="seal" aria-pressed="false" hidden><img alt="" draggable="false"></button>
         </div>
         ${weight}${weight}
       </div>

@@ -1,14 +1,15 @@
 import { labels, caption } from "./language.js";
 import { artwork } from "./artwork.js";
+import sealImage from "./seal.svg";
 import title from "./title.svg";
 import { prepare, paint, circle } from "./brush.js";
-import { score } from "./score.js";
+import { score, scoreModel } from "./score.js";
 import { models } from "./models.js";
 import { markup } from "./view.js";
 import { texture } from "./paper.js";
 import styles from "./style.css";
 
-export { score, models };
+export { score, scoreModel, models };
 
 // 243 × 334 mm at five pixels per millimetre. A square centred in the
 // sheet keeps the brush, reference, scoring and red circle undistorted.
@@ -46,7 +47,7 @@ function paintStroke(ctx, stroke, seed, brushScale, live = false) {
 }
 
 /** Mount an isolated practice desk into a sized container. No global listeners. */
-export function mount(container, { character = "木", language = "ja", onResult, onLanguageChange } = {}) {
+export function mount(container, { character = "木", language = "ja", seal = true, onResult, onLanguageChange } = {}) {
   function lookup(name) {
     const m = models.find(item => item.name === name);
     if (!m) throw new RangeError("Unknown shodo character: " + name);
@@ -58,6 +59,7 @@ export function mount(container, { character = "木", language = "ja", onResult,
   const $ = selector => root.querySelector(selector);
   root.innerHTML = "<style>" + styles + "</style>" + markup;
   $(".name").src = title;
+  $(".imprint img").src = sealImage;
   const space = $(".space");
   const { felt, paper, paperTile } = texture();
   space.style.setProperty("--felt", felt);
@@ -74,6 +76,7 @@ export function mount(container, { character = "木", language = "ja", onResult,
   const catalog = $(".catalog");
   const sharing = $(".sharing");
   let words, picture, pending, brushScale, demoIndex;
+  let exportError = false, disposed = false;
   const demoInk = surface(document.createElement("canvas"));
   const strokes = [];
   let reference, result = null, active = null, tracing = false;
@@ -88,6 +91,9 @@ export function mount(container, { character = "木", language = "ja", onResult,
     $(".prompt").hidden = tracing || !blank || Boolean(active);
     $(".count").hidden = done;
     $(".save").disabled = $(".share").disabled = !picture;
+    $(".imprint").hidden = !done;
+    $(".imprint").setAttribute("aria-pressed", String(seal));
+    $(".imprint").title = words.seal;
     $(".count").textContent = strokes.length + " / " + words.strokeCount(model.paths.length);
     space.classList.toggle("scored", done);
     $(".writing").classList.toggle("done", done);
@@ -97,12 +103,14 @@ export function mount(container, { character = "木", language = "ja", onResult,
     $(".play span").textContent = demoFrame ? words.playback(demoIndex) : words.play;
     if (result) {
       $(".grade b").textContent = result.percent;
-      $(".hint").textContent = result.hint;
+      $(".parts").textContent = result.perCharacter?.map(p => p.character + " " + p.percent + "%").join("　") || "";
+      $(".hint").textContent = exportError ? words.exportFailed : result.hint;
     }
   }
 
   function describe() {
     $(".current").textContent = model.name;
+    space.classList.toggle("pair", Boolean(model.counts));
     const subtitle = caption(model, language);
     $(".mobile-meaning").textContent = model.meaning;
     $(".caption span:first-child").textContent = language === "en" ? model.meaning + " · " : "";
@@ -130,7 +138,7 @@ export function mount(container, { character = "木", language = "ja", onResult,
       tab.querySelector("small").textContent = language === "en" ? item.romaji : words.strokeCount(item.paths.length);
       tab.title = caption(item, language) + " · " + words.strokeCount(item.paths.length);
     }
-    if (result) result = { ...result, hint: score(model.paths, strokes, language).hint };
+    if (result) result = { ...result, ...scoreModel(model, strokes, language) };
     describe();
     update();
     onLanguageChange?.(language);
@@ -200,27 +208,50 @@ export function mount(container, { character = "木", language = "ja", onResult,
     function draw(time) {
       const t = duration ? limit((time - start) / duration) : 1;
       wipe(overlay);
+      overlay.save();
+      if (model.counts) {
+        overlay.translate(500, 500);
+        overlay.scale(.98, 1.37);
+        overlay.translate(-500, -500);
+      }
       paint(overlay, ring, { progress: 1 - (1 - t) ** 1.54, mark: true });
+      overlay.restore();
       if (t < 1) ringFrame = requestAnimationFrame(draw);
     }
     draw(start);
   }
 
+  // Serialise print jobs so rapid retries never hold multiple full-size
+  // canvases. Coalesce seal toggles while the previous PNG is encoding.
+  function renderArtwork() {
+    picture?.dispose();
+    picture = null;
+    exportError = false;
+    const stamped = seal;
+    const task = pending = Promise.resolve(pending).then(async () => {
+      if (task !== pending || disposed || !result) return;
+      try {
+        const image = await artwork(ctx => {
+          strokes.forEach((s, i) => paintStroke(ctx, s, i + 1, brushScale));
+        }, paperTile, stamped ? $(".imprint img") : null);
+        if (task !== pending || !result || disposed) return image.dispose();
+        picture = image;
+      } catch {
+        if (task !== pending || !result || disposed) return;
+        exportError = true;
+      }
+      update();
+    });
+    update();
+  }
+
   function finish() {
     if (active || result || !strokes.length) return;
     stopDemo();
-    const assessment = score(model.paths, strokes, language);
-    const task = pending = artwork(pad, paperTile);
-    task.then(image => {
-      if (task !== pending) return image.dispose();
-      picture = image;
-      update();
-    }).catch(() => {
-      if (task === pending) $(".hint").textContent = words.exportFailed;
-    });
+    const assessment = scoreModel(model, strokes, language);
     result = { ...assessment, character: model.name, strokeCount: strokes.length,
       passed: assessment.percent >= 60, traced: strokes.some(stroke => stroke[0].guided) };
-    update();
+    renderArtwork();
     if (result.passed) animateRing();
     const detail = result;
     container.dispatchEvent(new CustomEvent("shodo:result", { bubbles: true, composed: true, detail }));
@@ -293,7 +324,8 @@ export function mount(container, { character = "木", language = "ja", onResult,
     stopDemo();
     strokes.length = 0;
     picture?.dispose();
-    result = picture = pending = null;
+    result = picture = null;
+    exportError = false;
     sharing.close();
     $(".preview").removeAttribute("src");
     wipe(ink);
@@ -304,7 +336,7 @@ export function mount(container, { character = "木", language = "ja", onResult,
   function select(name) {
     model = lookup(name);
     describe();
-    brushScale = Math.max(.61, 1 - Math.max(0, model.paths.length - 4) * .085);
+    brushScale = model.counts ? .49 : Math.max(.48, 1 - Math.max(0, model.paths.length - 4) * .078);
     wipe(ghost);
     reference = model.paths.map((s, i) => prepare(s, { seed: i + 1, scale: brushScale }));
     for (const path of reference) paint(ghost, path);
@@ -357,6 +389,11 @@ export function mount(container, { character = "木", language = "ja", onResult,
   $(".finish").onclick = finish;
   $(".save").onclick = $(".export").onclick = () => picture?.download(filename());
   $(".share").onclick = shareArt;
+  $(".imprint").onclick = () => {
+    if (!result) return;
+    seal = !seal;
+    renderArtwork();
+  };
   $(".language").onclick = () => setLanguage(language === "ja" ? "en" : "ja");
   $(".choose").onclick = () => {
     stopDemo();
@@ -384,6 +421,7 @@ export function mount(container, { character = "木", language = "ja", onResult,
       catalog.close();
       sharing.close();
       picture?.dispose();
+      disposed = true;
       picture = pending = null;
       host.remove();
     }

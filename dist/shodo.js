@@ -1,3 +1,25 @@
+/*! MIT License
+
+Copyright (c) 2026 yo4e
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+
 // src/language.js
 var labels = {
   ja: {
@@ -10,7 +32,7 @@ var labels = {
     previous: "前の文字",
     next: "次の文字",
     sample: "お手本",
-    levels: ["入門", "初級", "中級", "上級"],
+    levels: ["入門", "初級", "中級", "上級", "作品集"],
     strokeCount: (n) => n + "画",
     playback: (n) => n + "画目・停止",
     play: "筆順を見る",
@@ -22,6 +44,7 @@ var labels = {
     undo: "一画戻す",
     clear: "書き直す",
     finish: "採点する",
+    seal: "落款を入れる",
     save: "ダウンロード",
     share: "シェア",
     retry: "もう一度",
@@ -32,9 +55,9 @@ var labels = {
     shareTitle: "作品をシェア",
     shareTip: "このブラウザでは画像を直接シェアできません。作品を保存して、お好きなアプリに添付してください。",
     instructions: [
-      "画面上部の漢字を押して、お題を選びます。最初は入門の「一」がおすすめです。",
+      "画面上部の漢字を押して、お題を選びます。最初は入門の「一」がおすすめです。二字のお題は上から順に書きます。",
       "お手本を見ながら指やマウスで書きましょう。ゆっくり運ぶと太く、速く払うと細くなります。「筆順を見る」や「なぞり書き」も試してみてください。",
-      "「採点する」で形・位置・長さ・向き・筆順・画数を比べます。類似度が60%以上で朱丸がつきます。作品は採点後にPNG画像で保存・シェアできます。"
+      "「採点する」で形・位置・長さ・向き・筆順・画数を比べます。類似度が60%以上で朱丸がつきます。左下の印で落款の有無を選び、朱丸のない作品をPNGで保存・シェアできます。"
     ]
   },
   en: {
@@ -47,7 +70,7 @@ var labels = {
     previous: "Previous kanji",
     next: "Next",
     sample: "Example",
-    levels: ["First strokes", "Beginner", "Intermediate", "Advanced"],
+    levels: ["First strokes", "Beginner", "Intermediate", "Advanced", "Collection"],
     strokeCount: (n) => n === 1 ? "1 stroke" : n + " strokes",
     playback: (n) => "Stop · " + n,
     play: "Stroke order",
@@ -59,6 +82,7 @@ var labels = {
     undo: "Undo",
     clear: "Clear",
     finish: "Score",
+    seal: "Include seal",
     save: "Download",
     share: "Share",
     retry: "Try again",
@@ -69,29 +93,42 @@ var labels = {
     shareTitle: "Share your artwork",
     shareTip: "This browser can’t share images directly. Download your artwork and attach it in your favorite app.",
     instructions: [
-      "Tap the kanji at the top to choose a character. Try 一 (one) for your first stroke. Each example shows a meaning and one Japanese reading.",
+      "Tap the kanji at the top to choose a character. Try 一 (one) for your first stroke. Each example shows one meaning and reading. Write two-kanji words from top to bottom.",
       "Use your finger, pen or mouse to copy the example. Move slowly for thick lines and flick to taper the tip. Select Stroke order for a demo or Trace for a guide.",
-      "Select Score to compare shape, placement, length, direction, stroke order and count. A match of 60% or more earns a red circle. Then download or share your artwork as a PNG."
+      "Select Score to compare shape, placement, length, direction, stroke order and count. A match of 60% or more earns a red circle. Tap the seal at bottom left to toggle it. Download or share your work as a PNG without the score."
     ]
   }
 };
 var caption = (model, lang) => lang === "en" ? model.meaning + " · " + model.romaji : model.reading;
 
 // src/artwork.js
-async function artwork(pad, paperTile) {
+async function artwork(drawInk, paperTile, seal) {
   const paper = document.createElement("canvas");
-  paper.width = pad.width;
-  paper.height = pad.height;
-  const ctx = paper.getContext("2d");
-  ctx.fillStyle = "#faf7eb";
+  paper.width = 243 * 12;
+  paper.height = 334 * 12;
+  const ctx = paper.getContext("2d", { alpha: false });
+  ctx.fillStyle = "#fdfaf2";
   ctx.fillRect(0, 0, paper.width, paper.height);
   ctx.save();
-  ctx.scale(2.4, 2.4);
+  ctx.scale(3, 3);
   ctx.fillStyle = ctx.createPattern(paperTile, "repeat");
-  ctx.fillRect(0, 0, paper.width / 2.4, paper.height / 2.4);
+  ctx.fillRect(0, 0, paper.width / 3, paper.height / 3);
   ctx.restore();
-  ctx.drawImage(pad, 0, 0);
+  ctx.save();
+  ctx.translate(0, (paper.height - paper.width) / 2);
+  ctx.scale(paper.width / 1e3, paper.width / 1e3);
+  drawInk(ctx);
+  ctx.restore();
+  if (seal) {
+    if (!seal.naturalWidth) await seal.decode();
+    const size = paper.width * 0.078;
+    ctx.translate(paper.width * 0.116, paper.height * 0.885);
+    ctx.rotate(-0.054);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(seal, -size / 2, -size / 2, size, size);
+  }
   const blob = await new Promise((resolve) => paper.toBlob(resolve, "image/png"));
+  paper.width = paper.height = 0;
   if (!blob) throw new Error("PNG export failed");
   const data = URL.createObjectURL(blob);
   return {
@@ -121,6 +158,9 @@ async function artwork(pad, paperTile) {
   };
 }
 
+// src/seal.svg
+var seal_default = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 64 64">%0A  <defs>%0A    <filter id="f">%0A      <feTurbulence type="fractalNoise" baseFrequency=".23" numOctaves="3" result="n" seed="3"/>%0A      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.3" xChannelSelector="R" yChannelSelector="G"/>%0A    </filter>%0A  </defs>%0A  <g filter="url(%23f)" fill="none" stroke="%23c7432b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">%0A    <path d="M4 5 60 4 59 59 5 60Z"/>%0A    <path d="M15 13H49V25H15M11 19H53M32 10V36M15 31H49M11 37H53M15 42H49V54H15ZM16 48H48" stroke-width="3.45"/>%0A  </g>%0A</svg>%0A';
+
 // src/title.svg
 var title_default = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 108" fill="%23fff7df">%0A<title>書の間</title>%0A<g transform="skewX(-3) translate(5 0)">%0A  <!-- 書 -->%0A  <path d="M18 21Q38 19 72 12L82 17 73 40Q72 44 68 42L65 39 29 45 24 41 65 34 69 19Q55 21 26 26Z"/>%0A  <path d="M0 33Q23 32 83 22L91 22Q98 24 99 29Q96 30 87 29Q57 28 17 39Q10 41 6 38Z"/>%0A  <path d="M39 3Q44 0 55 6L53 13 51 53 45 56Q43 55 44 49L43 13Z"/>%0A  <path d="M17 51Q35 50 71 43L79 46 79 48 27 57ZM5 62Q33 59 73 53Q86 50 92 56L90 59Q62 57 18 67Q12 69 5 62Z"/>%0A  <path d="M25 69Q30 67 37 71L37 99Q33 106 29 99Z M31 71Q55 66 66 63L77 69 74 77 71 96Q68 105 63 101L60 94 63 71 35 76Z M34 83L58 77 65 80 63 82 34 88Z M33 94Q42 94 64 89L67 95 35 100Z"/>%0A  <!-- の -->%0A  <path d="M149 87C194 72 182 28 151 32C154 42 139 72 124 80C116 85 109 73 109 63C108 43 135 24 154 26C199 28 202 83 149 87ZM144 33C129 37 116 51 117 63C117 69 120 72 124 67Q141 50 144 33Z" fill-rule="evenodd"/>%0A  <!-- 間 -->%0A  <path d="M202 13Q206 13 214 17L211 89Q210 102 205 103Q201 101 200 92Q206 33 202 13Z M209 17L235 10 243 14Q240 19 239 41Q238 50 231 44L209 48 210 42 230 38 232 17 209 22Z M209 31L226 25 233 29 211 36Z"/>%0A  <path d="M252 13L260 13 280 7 291 13 289 20 291 86C290 99 287 106 281 104L266 89Q283 96 281 86L279 14 261 18 261 37 280 33 282 39 260 43Q256 46 254 39Z M259 25L273 21 278 24 258 30Z"/>%0A  <path d="M226 55Q230 54 235 56L236 84 232 90 229 86Z M233 56L256 49 264 54 261 81Q258 88 254 81L235 86 233 81 253 76 254 56 233 61Z M234 68L249 63 255 67 235 73Z"/>%0A</g>%0A<g transform="translate(315 37) rotate(-3)">%0A  <path fill="%23cc4328" d="M2 2Q26 -1 50 1Q54 3 52 30L52 51Q37 53 2 52Q-1 27 2 2Z"/>%0A  <g fill="none" stroke="%23ffe8cc" stroke-width="2.6" stroke-linejoin="round">%0A    <path d="M6 6H47V47H6Z M10 11H23V24H17 M28 11H41V24H35 M11 16L16 18M11 24L18 20 M29 16L34 18M29 24L36 20 M26 25L24 29H39V43H14V29H24 M14 36H39"/>%0A  </g>%0A</g>%0A</svg>%0A';
 
@@ -131,29 +171,37 @@ var smooth = (t) => t * t * (3 - 2 * t);
 var distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function envelope(stops, t) {
   for (let i = 2; i < stops.length; i += 2) {
-    if (t <= stops[i]) {
-      return mix(stops[i - 1], stops[i + 1], smooth((t - stops[i - 2]) / (stops[i] - stops[i - 2])));
-    }
+    if (t > stops[i]) continue;
+    const span = stops[i] - stops[i - 2];
+    const x = (t - stops[i - 2]) / span;
+    const a = stops[i - 1], b = stops[i + 1];
+    if (stops === widths.mark) return mix(a, b, smooth(x));
+    const slope = (b - a) / span;
+    const join = (v) => v * slope > 0 ? 2 * v * slope / (v + slope) : 0;
+    const left = i === 2 ? slope : join((a - stops[i - 3]) / (stops[i - 2] - stops[i - 4]));
+    const right = i + 2 === stops.length ? slope : join((stops[i + 3] - b) / (stops[i + 2] - stops[i]));
+    return mix(a, b, smooth(x)) + span * x * (1 - x) * mix(left, -right, x);
   }
   return stops.at(-1);
 }
 var widths = {
-  across: [0, 10, 0.047, 61, 0.14, 49, 0.46, 39, 0.72, 43, 0.85, 52, 0.938, 77, 0.99, 60, 1, 42],
-  down: [0, 12, 0.038, 93, 0.115, 73, 0.35, 64, 0.74, 70, 0.88, 67, 0.94, 53, 0.981, 28, 1, 2],
-  stop: [0, 12, 0.056, 90, 0.13, 67, 0.35, 63, 0.71, 67, 0.91, 74, 0.971, 64, 1, 37],
-  left: [0, 32, 0.067, 81, 0.24, 78, 0.42, 69, 0.65, 49, 0.79, 31, 0.95, 9, 1, 0.6],
-  right: [0, 6, 0.14, 36, 0.42, 55, 0.63, 74, 0.775, 94, 0.81, 91, 0.92, 30, 1, 0.5],
-  dot: [0, 6, 0.18, 30, 0.48, 60, 0.77, 81, 0.93, 71, 1, 25],
+  across: [0, 6, 0.071, 70, 0.19, 63, 0.46, 53, 0.8, 62, 0.94, 81, 0.978, 71, 1, 30],
+  down: [0, 8, 0.047, 97, 0.14, 77, 0.38, 73, 0.74, 79, 0.89, 75, 0.96, 52, 1, 2],
+  stop: [0, 9, 0.055, 96, 0.15, 74, 0.4, 72, 0.76, 76, 0.94, 84, 0.984, 67, 1, 37],
+  left: [0, 26, 0.073, 85, 0.26, 84, 0.46, 73, 0.69, 46, 0.91, 12, 1, 0.6],
+  right: [0, 6, 0.12, 39, 0.43, 68, 0.64, 92, 0.723, 99, 0.765, 88, 0.89, 39, 1, 0.5],
+  dot: [0, 6, 0.18, 40, 0.52, 76, 0.77, 84, 0.92, 66, 1, 19],
   mark: [0, 3, 0.05, 16, 0.25, 21, 0.45, 13, 0.76, 19, 0.9, 14, 1, 0.6]
 };
-function nibType(input) {
-  const end = input.at(-1), previous = input[Math.floor((input.length - 1) * 0.77)];
+function nibType(input, entry = false) {
+  const end = entry ? input[Math.ceil((input.length - 1) * 0.16)] : input.at(-1);
+  const previous = entry ? input[0] : input[Math.floor((input.length - 1) * 0.77)];
   const dx = end.x - previous.x, dy = end.y - previous.y;
-  if (Math.abs(dy) < Math.abs(dx) * 0.32) return "across";
+  if (Math.abs(dy) < Math.abs(dx) * (entry && dy < 0 ? 0.72 : 0.32)) return "across";
   if (Math.abs(dx) < Math.abs(dy) * 0.29) return "down";
   return dx < 0 ? "left" : "right";
 }
-function sample(points, scale2) {
+function sample(points, scale2, mark) {
   if (points.length === 0) return [];
   const input = [];
   for (const p of points) {
@@ -179,14 +227,23 @@ function sample(points, scale2) {
       pressure: mix(a.pressure, b.pressure, f)
     });
   }
+  const radius = mark ? clamp(Math.round(steps * 0.049 / len), 1, 13) : clamp(Math.round(steps * 0.095 * scale2 / len), 4, 24);
+  const limits = new Array(path.length).fill(radius);
   for (let pass = 0; pass < 2; pass++) {
     const copy = path.slice();
-    const radius = clamp(Math.round(steps * 0.049 * scale2 / len), 1, 13);
+    if (!mark && pass === 1) {
+      const half = Math.min(radius, 11);
+      for (let i = half; i + half <= steps; i++) {
+        const p = copy[i], a = copy[i - half], b = copy[i + half];
+        if (distance(a, b) < 0.84 * (distance(a, p) + distance(p, b))) limits[i] = 4;
+      }
+      for (let i = 1; i < steps; i++) limits[i] = Math.min(limits[i], limits[i - 1] + 1);
+      for (let i = steps - 1; i > 0; i--) limits[i] = Math.min(limits[i], limits[i + 1] + 1);
+    }
     for (let i = 1; i < steps; i++) {
       const p = copy[i];
+      const r = Math.min(i, steps - i, !mark && pass === 0 ? 4 : limits[i]);
       let x = p.x, y = p.y;
-      let r = Math.min(i, steps - i, radius);
-      if (distance(copy[i - r], copy[i + r]) < 0.87 * 2 * r * len * 1e3 / steps) r = Math.min(r, 4);
       for (let j = 1; j <= r; j++) {
         x += copy[i - j].x + copy[i + j].x;
         y += copy[i - j].y + copy[i + j].y;
@@ -198,11 +255,12 @@ function sample(points, scale2) {
 }
 function prepare(points, { live = false, mark = false, seed = 1, scale: scale2 = 1 } = {}) {
   scale2 = mark || !Number.isFinite(scale2) ? 1 : clamp(scale2, 0.35, 1.6);
-  const path = sample(points, scale2);
+  const path = sample(points, scale2, mark);
   if (!path.length) return [];
   const length = path.reduce((l, p, i) => i ? l + distance(p, path[i - 1]) : 0, 0);
   const type = mark ? "mark" : nibType(path);
-  const dot = !mark && type === "right" && length < 230 * scale2;
+  const run = path.at(-1).x - path[0].x, drop = path.at(-1).y - path[0].y;
+  const dot = !mark && length < 285 * scale2 && run > 0.23 * length && drop > 0.27 * length;
   const profile = dot ? widths.dot : type === "down" && length < 650 ? widths.stop : widths[type];
   let hook = -1;
   if (!mark && length > 70 * scale2) {
@@ -214,10 +272,11 @@ function prepare(points, { live = false, mark = false, seed = 1, scale: scale2 =
       }
     }
   }
-  const entryWidth = widths[nibType(path.slice(0, Math.max(3, Math.ceil(path.length * 0.16))))];
+  const entryWidth = widths[nibType(path, true)];
+  const reach = dot ? Math.ceil(path.length * 0.24) : 3;
   let velocity = 1, force = 1;
   return path.map((p, i) => {
-    const back = path[Math.max(0, i - 3)], ahead = path[Math.min(path.length - 1, i + 3)];
+    const back = path[Math.max(0, i - reach)], ahead = path[Math.min(path.length - 1, i + reach)];
     const span = distance(back, ahead) || 1;
     const dx = (ahead.x - back.x) / span, dy = (ahead.y - back.y) / span;
     const elapsed = ahead.time - back.time;
@@ -233,20 +292,22 @@ function prepare(points, { live = false, mark = false, seed = 1, scale: scale2 =
       const phase = (t - hook) / (1 - hook);
       const shaft = mix(envelope(entryWidth, t), body, flow);
       const pivot = mix(shaft, 80, smooth(clamp((t - hook + 0.085) / 0.085)));
-      finalWidth = phase <= 0 ? pivot : 80 * (1 - phase) ** 1.6 + 0.4;
+      finalWidth = phase <= 0 ? pivot : 80 * (1 - phase) ** 1.27 + 0.4;
     }
     const contact = clamp(length / ((dot ? 80 : 175) * scale2));
     const width = mark ? finalWidth : mix(body * 0.78, Math.max(live ? 6 : 0, finalWidth), contact);
-    const wave = 1 + 0.027 * Math.sin(19 * t + seed) + 0.011 * Math.sin(53 * t - seed);
+    const wave = mark ? 1 + 0.027 * Math.sin(19 * t + seed) + 0.011 * Math.sin(53 * t - seed) : 1 + 0.024 * Math.sin(12 * t + seed) + 9e-3 * Math.sin(34 * t - seed);
     const r = width * 0.5 * speed * force * wave * scale2 * clamp(Math.sqrt(length / (115 * scale2)), 0.44, 1);
     const entry = mark ? 0 : (1 - smooth(clamp(t * length / (40 * scale2)))) * scale2 * contact;
-    const lift = !dot && hook < 0 && type === "right" ? smooth(clamp((t - 0.72) / 0.28)) * scale2 : 0;
-    const turn = !mark && i >= 3 && i < path.length - 3 && span < 0.958 * (distance(back, p) + distance(p, ahead));
+    const sweep = !dot && hook < 0 && type === "right";
+    const plant = sweep ? smooth(clamp((t - 0.43) / 0.3)) : 0;
+    const lift = sweep ? clamp((t - 0.73) / 0.27) : 0;
+    const turn = !mark && !dot && i >= reach && i < path.length - reach && span < 0.985 * (distance(back, p) + distance(p, ahead));
     return {
-      x: p.x - 17 * entry + 10 * lift,
-      y: p.y - 14 * entry - 18 * lift,
-      nx: (-dy + dx * lean - 0.39 * lift / scale2) * r,
-      ny: (dx + dy * lean - 0.14 * lift / scale2) * r,
+      x: p.x - 17 * entry + 17 * lift * scale2,
+      y: p.y - 14 * entry + (13 * plant - 15 * lift - 12 * lift * lift) * scale2,
+      nx: (-dy + dx * lean - 0.26 * plant) * r,
+      ny: (dx + dy * lean - 0.11 * plant) * r,
       dry: clamp(t * 0.65 + 0.13 * velocity + 0.08 * Math.sin(t * 15 + seed)),
       pool: turn ? r * 1.04 : 0,
       t,
@@ -254,14 +315,16 @@ function prepare(points, { live = false, mark = false, seed = 1, scale: scale2 =
     };
   });
 }
-function ribbon(ctx, path, from, to, offset, width, rough, phase, color) {
+function ribbon(ctx, path, from, to, offset, width, rough, phase, color, taperTo = 0) {
   if (to <= from) return;
   ctx.beginPath();
   for (let side = -1; side <= 1; side += 2) {
     for (let i = side < 0 ? from : to; i >= from && i <= to; i -= side) {
       const p = path[i];
       const noise = Math.sin(i * 0.092 + phase) * 0.48 + Math.sin(i * 0.38 + 2 * phase) * 0.23 + Math.sin(i * 2.7 + phase + side * 4) * 0.29;
-      const u = offset + side * width * (1 + rough * 0.4 * noise) + rough * noise * (0.64 + p.dry);
+      const f = taperTo ? (i - from) / (taperTo - from) : 0;
+      const spread = taperTo ? width * 4 * f * (1 - f) : width;
+      const u = offset + side * spread * (1 + rough * 0.4 * noise) + rough * noise * (0.64 + p.dry);
       ctx.lineTo(p.x + p.nx * u, p.y + p.ny * u);
     }
   }
@@ -269,15 +332,26 @@ function ribbon(ctx, path, from, to, offset, width, rough, phase, color) {
   ctx.fillStyle = color;
   ctx.fill();
 }
+function wash(ctx, path) {
+  const first = path[0], end = path.at(-1);
+  if (distance(first, end) < 60) return "#191916";
+  const gradient = ctx.createLinearGradient(first.x, first.y, end.x, end.y);
+  gradient.addColorStop(0, "#121312");
+  gradient.addColorStop(0.25, "#191918");
+  gradient.addColorStop(0.55 + 0.11 * Math.sin(first.seed), "#242423");
+  gradient.addColorStop(0.84, end.dry > 0.89 ? "#383632" : "#252622");
+  gradient.addColorStop(1, "#191a18");
+  return gradient;
+}
 function paint(ctx, path, { progress = 1, live = false, mark = false } = {}) {
   if (!path.length) return;
   const last = path.length - 1;
   const stop = Math.floor(last * clamp(progress));
   const seed = path[0].seed;
   const edge = mark ? "#c8341630" : "#37312526";
-  const dark = mark ? "#d43e1ee8" : "#191918";
-  ribbon(ctx, path, 0, stop, 0, 1.055, 0.048, seed, edge);
-  ribbon(ctx, path, 0, stop, 0, 0.978, 0.035, seed, dark);
+  const dark = mark ? "#d43e1ee8" : wash(ctx, path);
+  ribbon(ctx, path, 0, stop, 0, mark ? 1.055 : 1.032, mark ? 0.048 : 0.054, seed, edge);
+  ribbon(ctx, path, 0, stop, 0, 0.978, mark ? 0.035 : 0.055, seed, dark);
   if (!mark) {
     ctx.beginPath();
     for (let i = 0; i <= stop; i++) {
@@ -288,8 +362,8 @@ function paint(ctx, path, { progress = 1, live = false, mark = false } = {}) {
       }
     }
     ctx.fill();
-    ribbon(ctx, path, 0, stop, -0.14, 0.81, 0.07, seed + 1, "#04050574");
-    ribbon(ctx, path, 0, Math.min(stop, Math.ceil(last * 0.42)), 0.19, 0.76, 0.088, seed + 2, "#08070a58");
+    ribbon(ctx, path, 0, stop, -0.1, 0.84, 0.084, seed + 1, "#0405055e");
+    ribbon(ctx, path, 0, stop, 0.09, 0.84, 0.098, seed + 2, "#05070964", last);
     ribbon(ctx, path, 0, stop, -0.97, 0.028, 0.043, seed + 3, "#141418ae");
     ribbon(ctx, path, 0, stop, 0.98, 0.023, 0.045, seed + 4, "#141418a4");
   }
@@ -298,64 +372,89 @@ function paint(ctx, path, { progress = 1, live = false, mark = false } = {}) {
     const n = Math.sin(699 * i + seed * 101) * 31415;
     return n - Math.floor(n);
   };
-  for (let i = 0; i < (mark ? 68 : 36); i++) {
+  for (let i = 0; i < (mark ? 68 : 24); i++) {
     const u = random(i) * 2 - 1;
     const white = i % 3 !== 0;
     const x = random(i * 3.3);
     const from = Math.floor(last * x * 0.83);
-    const end = Math.min(stop, Math.ceil(last * (x * 0.83 + random(i * 6) * 0.45 + 0.09)));
+    const end = Math.min(last, Math.ceil(last * (x * 0.83 + random(i * 6) * 0.45 + 0.09)));
     const color = white ? "rgba(255,246,221," + (0.013 + 0.045 * x) + ")" : "#0503053a";
-    ribbon(ctx, path, from, end, u, 4e-3 + random(i * 5) * 0.045, 0.033, i, color);
+    ribbon(
+      ctx,
+      path,
+      from,
+      Math.min(stop, end),
+      u,
+      4e-3 + random(i * 5) * 0.045,
+      0.033,
+      i,
+      color,
+      mark ? 0 : end
+    );
   }
   for (let i = 1; i <= 28; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const u = side * (0.94 + random(i) * (mark ? 0.22 : 0.17));
+    const u = side * (mark ? 0.94 + random(i) * 0.22 : 0.95 + random(i) ** 2 * 0.14);
     const start = Math.floor(last * random(i * 3.7) * 0.82);
-    const end = Math.min(stop, start + Math.ceil(last * (0.15 + random(i * 2.1) * 0.45)));
-    ribbon(ctx, path, start, end, u, 7e-3 + 0.014 * random(i * 8), 0.044, i, mark ? "#d3422088" : "#16161599");
+    const end = Math.min(last, start + Math.ceil(last * (0.15 + random(i * 2.1) * 0.45)));
+    ribbon(
+      ctx,
+      path,
+      start,
+      Math.min(stop, end),
+      u,
+      7e-3 + 0.014 * random(i * 8),
+      0.044,
+      i,
+      mark ? "#d3422088" : "#161615a8",
+      mark ? 0 : end
+    );
   }
   if (!mark) {
-    for (let group = 1; group <= 3; group++) {
-      const u = (random(group * 19) > 0.5 ? 1 : -1) * (0.26 + 0.62 * random(group * 5));
-      const start = 0.36 + random(group * 13) * 0.38;
+    for (let group = 1; group <= 2; group++) {
+      const u = (random(group * 19) > 0.5 ? 1 : -1) * (0.44 + 0.46 * random(group * 5));
+      const start = 0.23 + random(group * 13) * 0.47;
       for (let hair = 0; hair < 5; hair++) {
         const id = group * 11 + hair;
         const a = Math.floor(last * (start + random(id) * 0.11));
-        const b = Math.min(stop, a + Math.ceil(last * (0.11 + random(id * 6) * 0.29)));
-        const opacity = (0.035 + 0.65 * path[a].dry ** 2) * (0.45 + 0.68 * random(id * 7));
+        const b = Math.min(last, a + Math.ceil(last * (0.14 + random(id * 6) * 0.21)));
+        const opacity = (0.025 + 0.42 * path[a].dry ** 2) * (0.33 + 0.78 * random(id * 7));
         ribbon(
           ctx,
           path,
           a,
-          b,
+          Math.min(stop, b),
           u + (hair - 2) * 0.048,
-          6e-3 + 0.014 * random(id * 3),
-          9e-3,
+          6e-3 + 0.02 * random(id * 3),
+          0.017,
           group,
-          "rgba(255,250,233," + opacity + ")"
+          "rgba(255,250,233," + opacity + ")",
+          b
         );
       }
     }
     for (let i = 0; i < 20; i++) {
       const a = Math.floor(last * random(i + 4) * 0.93);
-      const b = Math.min(stop, a + 2 + Math.floor(random(i + 7) * 7));
-      ribbon(ctx, path, a, b, i % 2 ? 1 : -1, 0.042, 0.126, i, "#22180924");
+      const b = Math.min(last, a + 3 + Math.floor(random(i + 7) * 6));
+      ribbon(ctx, path, a, Math.min(stop, b), i % 2 ? 1 : -1, 0.05, 0.105, i, "#22180921", b);
     }
   }
   for (let i = 1; i <= 21; i++) {
     const u = (i % 2 === 0 ? -1 : 1) * (0.46 + random(i) * 0.54);
     const start = Math.floor(last * (0.37 + 0.59 * random(i * 4)));
-    const end = Math.min(stop, start + Math.ceil(last * (0.06 + random(i * 2.1) * 0.25)));
+    const end = Math.min(last, start + Math.ceil(last * (0.06 + random(i * 2.1) * 0.25)));
+    const alpha = (0.08 + 0.6 * path[start].dry * Math.abs(u)) * (mark ? 1 : 0.64);
     ribbon(
       ctx,
       path,
       start,
-      end,
+      Math.min(stop, end),
       u,
       7e-3 + random(i * 6) * 0.012,
       0.012,
       i,
-      "rgba(255,249,227," + (0.08 + 0.6 * path[start].dry * Math.abs(u)) + ")"
+      "rgba(255,249,227," + alpha + ")",
+      mark ? 0 : end
     );
   }
 }
@@ -459,6 +558,30 @@ function score(target, actual, lang = "ja") {
     hint: feedback(refs, strokes, values, percent, lang)
   };
 }
+function scoreModel(model, actual, lang = "ja") {
+  if (!model.counts) return score(model.paths, actual, lang);
+  const groups = [[], []];
+  let outOfOrder = false;
+  for (const stroke2 of actual) {
+    const bottom = stroke2.reduce((sum, p) => sum + p.y - 0.5, 0) >= 0;
+    if (!bottom && groups[1].length) outOfOrder = true;
+    groups[Number(bottom)].push(stroke2);
+  }
+  const perCharacter = groups.map((strokes, i) => {
+    const start = i ? model.counts[0] : 0;
+    const local = (paths) => paths.map((path) => path.map((p) => ({ x: p.x / 0.61, y: p.y / 0.61 })));
+    const refs = model.paths.slice(start, start + model.counts[i]);
+    return { character: model.name[i], ...score(local(refs), local(strokes), lang) };
+  });
+  const [a, b] = perCharacter;
+  const weaker = a.percent <= b.percent ? a : b;
+  const perStroke = perCharacter.flatMap((part) => part.perStroke);
+  const incomplete = groups.some((g, i) => g.length !== model.counts[i]);
+  const cap = outOfOrder || incomplete || weaker.percent < 60 ? 59 : 100;
+  const percent = Math.min(cap, Math.round((a.percent + b.percent) / 2));
+  const hint = outOfOrder ? lang === "en" ? "Write top to bottom" : "上の字から書こう" : weaker.percent >= 90 ? weaker.hint : weaker.character + " · " + weaker.hint;
+  return { percent, hint, perCharacter, perStroke };
+}
 
 // src/models.js
 function stroke(...numbers) {
@@ -467,6 +590,16 @@ function stroke(...numbers) {
     points.push({ x: numbers[i], y: numbers[i + 1] });
   }
   return points;
+}
+function verticalPair(top, bottom) {
+  const place = (paths, center) => paths.map((path) => path.map(({ x, y }) => ({
+    x: 0.5 + (x - 0.5) * 0.61,
+    y: center + (y - 0.5) * 0.61
+  })));
+  return {
+    counts: [top.length, bottom.length],
+    paths: [...place(top, 0.18), ...place(bottom, 0.82)]
+  };
 }
 var models = [
   // First lines, crossings and sweeping finishes.
@@ -796,6 +929,144 @@ var models = [
       stroke(0.37, 0.745, 0.465, 0.735, 0.575, 0.725),
       stroke(0.37, 0.875, 0.5, 0.865, 0.645, 0.855)
     ]
+  },
+  // Dense characters and two-character compositions.
+  {
+    name: "侍",
+    reading: "さむらい",
+    meaning: "Samurai",
+    romaji: "samurai",
+    level: 5,
+    paths: [
+      stroke(0.335, 0.09, 0.285, 0.205, 0.225, 0.31, 0.15, 0.41, 0.065, 0.495),
+      stroke(0.235, 0.315, 0.245, 0.48, 0.245, 0.705, 0.235, 0.91),
+      stroke(0.405, 0.25, 0.535, 0.235, 0.695, 0.22, 0.805, 0.215),
+      stroke(0.59, 0.085, 0.605, 0.205, 0.605, 0.39),
+      stroke(0.325, 0.42, 0.47, 0.405, 0.685, 0.385, 0.825, 0.375, 0.92, 0.385),
+      stroke(0.335, 0.58, 0.515, 0.565, 0.73, 0.545, 0.875, 0.545),
+      stroke(0.695, 0.415, 0.705, 0.555, 0.705, 0.745, 0.695, 0.885, 0.66, 0.87, 0.565, 0.805),
+      stroke(0.405, 0.65, 0.455, 0.69, 0.495, 0.75)
+    ]
+  },
+  {
+    name: "愛",
+    reading: "あい",
+    meaning: "Love",
+    romaji: "ai",
+    level: 5,
+    paths: [
+      stroke(0.685, 0.085, 0.565, 0.105, 0.425, 0.135, 0.245, 0.2),
+      stroke(0.275, 0.225, 0.32, 0.255, 0.34, 0.295),
+      stroke(0.445, 0.18, 0.485, 0.22, 0.515, 0.265),
+      stroke(0.75, 0.155, 0.715, 0.215, 0.65, 0.285),
+      stroke(0.17, 0.285, 0.16, 0.365, 0.13, 0.43),
+      stroke(0.175, 0.33, 0.405, 0.315, 0.64, 0.295, 0.87, 0.295, 0.82, 0.355, 0.765, 0.405),
+      stroke(0.29, 0.395, 0.275, 0.455, 0.24, 0.51),
+      stroke(0.37, 0.385, 0.405, 0.445, 0.47, 0.485, 0.56, 0.495, 0.69, 0.485, 0.67, 0.415),
+      stroke(0.495, 0.355, 0.525, 0.39, 0.56, 0.41),
+      stroke(0.725, 0.385, 0.78, 0.42, 0.835, 0.475),
+      stroke(0.435, 0.52, 0.375, 0.6, 0.295, 0.675, 0.205, 0.735),
+      stroke(0.395, 0.6, 0.505, 0.59, 0.675, 0.575, 0.59, 0.68, 0.495, 0.765, 0.385, 0.825, 0.26, 0.87, 0.12, 0.92),
+      stroke(0.345, 0.65, 0.435, 0.695, 0.56, 0.755, 0.695, 0.815, 0.805, 0.865, 0.905, 0.9)
+    ]
+  },
+  {
+    name: "夢",
+    reading: "ゆめ",
+    meaning: "Dream",
+    romaji: "yume",
+    level: 5,
+    paths: [
+      stroke(0.135, 0.165, 0.34, 0.155, 0.58, 0.145, 0.76, 0.14, 0.875, 0.145),
+      stroke(0.33, 0.075, 0.35, 0.145, 0.365, 0.225),
+      stroke(0.675, 0.065, 0.655, 0.145, 0.62, 0.215),
+      stroke(0.235, 0.255, 0.245, 0.345, 0.255, 0.435),
+      stroke(0.25, 0.27, 0.48, 0.255, 0.77, 0.235, 0.745, 0.335, 0.73, 0.415),
+      stroke(0.41, 0.27, 0.42, 0.34, 0.425, 0.405),
+      stroke(0.595, 0.26, 0.585, 0.345, 0.58, 0.395),
+      stroke(0.255, 0.415, 0.485, 0.4, 0.73, 0.385),
+      stroke(0.165, 0.465, 0.155, 0.545, 0.115, 0.615),
+      stroke(0.175, 0.5, 0.425, 0.48, 0.675, 0.465, 0.875, 0.465, 0.825, 0.535, 0.775, 0.58),
+      stroke(0.455, 0.515, 0.405, 0.58, 0.33, 0.65, 0.22, 0.715),
+      stroke(0.405, 0.59, 0.53, 0.585, 0.695, 0.57, 0.62, 0.675, 0.53, 0.76, 0.42, 0.835, 0.3, 0.89, 0.185, 0.925),
+      stroke(0.365, 0.665, 0.425, 0.69, 0.475, 0.735)
+    ]
+  },
+  {
+    name: "希望",
+    reading: "きぼう",
+    meaning: "Hope",
+    romaji: "kibō",
+    level: 5,
+    ...verticalPair([
+      // 希
+      stroke(0.665, 0.08, 0.57, 0.15, 0.45, 0.215, 0.32, 0.265, 0.18, 0.32),
+      stroke(0.245, 0.145, 0.385, 0.155, 0.515, 0.18, 0.64, 0.215, 0.745, 0.26),
+      stroke(0.115, 0.415, 0.345, 0.395, 0.605, 0.37, 0.78, 0.36, 0.895, 0.365),
+      stroke(0.485, 0.265, 0.42, 0.38, 0.335, 0.495, 0.215, 0.6, 0.075, 0.69),
+      stroke(0.295, 0.545, 0.305, 0.675, 0.305, 0.82),
+      stroke(0.305, 0.565, 0.53, 0.545, 0.775, 0.525, 0.77, 0.685, 0.76, 0.805, 0.665, 0.745),
+      stroke(0.525, 0.42, 0.54, 0.56, 0.54, 0.745, 0.53, 0.915)
+    ], [
+      // 望
+      stroke(0.295, 0.085, 0.31, 0.145, 0.31, 0.215),
+      stroke(0.095, 0.245, 0.285, 0.225, 0.495, 0.2),
+      stroke(0.185, 0.24, 0.185, 0.385, 0.2, 0.455, 0.255, 0.47, 0.405, 0.445),
+      stroke(0.57, 0.125, 0.56, 0.25, 0.535, 0.37, 0.49, 0.455, 0.425, 0.52),
+      stroke(0.58, 0.145, 0.695, 0.13, 0.85, 0.11, 0.825, 0.31, 0.805, 0.45, 0.785, 0.495, 0.705, 0.44),
+      stroke(0.56, 0.255, 0.655, 0.245, 0.775, 0.23),
+      stroke(0.54, 0.37, 0.655, 0.355, 0.755, 0.35),
+      stroke(0.235, 0.605, 0.425, 0.585, 0.61, 0.57, 0.785, 0.565),
+      stroke(0.495, 0.59, 0.505, 0.71, 0.5, 0.855),
+      stroke(0.285, 0.745, 0.455, 0.725, 0.725, 0.71),
+      stroke(0.115, 0.885, 0.335, 0.865, 0.545, 0.85, 0.735, 0.845, 0.89, 0.855)
+    ])
+  },
+  {
+    name: "平和",
+    reading: "へいわ",
+    meaning: "Peace",
+    romaji: "heiwa",
+    level: 5,
+    ...verticalPair([
+      // 平
+      stroke(0.235, 0.195, 0.41, 0.18, 0.61, 0.165, 0.775, 0.16),
+      stroke(0.225, 0.295, 0.285, 0.365, 0.33, 0.455),
+      stroke(0.775, 0.265, 0.715, 0.36, 0.64, 0.445),
+      stroke(0.105, 0.57, 0.315, 0.55, 0.565, 0.53, 0.765, 0.525, 0.9, 0.535),
+      stroke(0.49, 0.18, 0.505, 0.355, 0.505, 0.55, 0.5, 0.76, 0.49, 0.905)
+    ], [
+      // 和
+      stroke(0.46, 0.12, 0.38, 0.155, 0.26, 0.2, 0.13, 0.25),
+      stroke(0.095, 0.41, 0.275, 0.39, 0.495, 0.37),
+      stroke(0.315, 0.205, 0.325, 0.415, 0.32, 0.67, 0.31, 0.885),
+      stroke(0.315, 0.405, 0.265, 0.515, 0.2, 0.615, 0.125, 0.7, 0.065, 0.755),
+      stroke(0.34, 0.47, 0.415, 0.515, 0.495, 0.6),
+      stroke(0.56, 0.305, 0.57, 0.49, 0.58, 0.765),
+      stroke(0.575, 0.33, 0.715, 0.31, 0.885, 0.29, 0.865, 0.525, 0.845, 0.735),
+      stroke(0.585, 0.705, 0.71, 0.695, 0.845, 0.685)
+    ])
+  },
+  {
+    name: "日本",
+    reading: "にほん",
+    meaning: "Japan",
+    romaji: "Nihon",
+    level: 5,
+    ...verticalPair([
+      // 日
+      stroke(0.275, 0.18, 0.285, 0.37, 0.29, 0.61, 0.295, 0.86),
+      stroke(0.29, 0.2, 0.5, 0.18, 0.73, 0.155, 0.72, 0.48, 0.71, 0.84),
+      stroke(0.3, 0.5, 0.46, 0.49, 0.63, 0.47),
+      stroke(0.3, 0.8, 0.5, 0.79, 0.7, 0.78)
+    ], [
+      // 本
+      stroke(0.16, 0.345, 0.36, 0.325, 0.58, 0.31, 0.83, 0.295),
+      stroke(0.49, 0.09, 0.505, 0.295, 0.505, 0.565, 0.5, 0.79, 0.49, 0.91),
+      stroke(0.48, 0.335, 0.4, 0.47, 0.31, 0.585, 0.195, 0.69, 0.075, 0.77),
+      stroke(0.52, 0.325, 0.605, 0.45, 0.705, 0.565, 0.81, 0.65, 0.925, 0.705),
+      stroke(0.32, 0.715, 0.49, 0.695, 0.685, 0.685)
+    ])
   }
 ];
 
@@ -814,7 +1085,7 @@ var chevron = icon('<path d="m8 4 8 8-8 8"/>');
 var close = icon('<path d="m5 5 14 14M19 5 5 19"/>');
 var text = (key) => `<span data-word="${key}"></span>`;
 var closeButton = `<form method="dialog"><button class="dismiss" data-label="close">${close}</button></form>`;
-var catalog = [1, 2, 3, 4].map((level) => `
+var catalog = [...new Set(models.map((model) => model.level))].map((level) => `
   <section>
     <h3><small>0${level}</small><span data-level="${level}"></span></h3>
     <div class="tiles">${models.map((m, i) => m.level === level ? `<button data-index="${i}"><b lang="ja">${m.name}</b><span></span><small></small></button>` : "").join("")}</div>
@@ -852,7 +1123,7 @@ var markup = `
         </div>
         <div class="result" role="status" hidden>
           <div class="grade">${text("grade")}<b></b><small>%</small></div>
-          <span class="hint"></span>
+          <div class="feedback"><div class="parts"></div><span class="hint"></span></div>
         </div>
       </div>
       <div class="paper writing">
@@ -862,6 +1133,7 @@ var markup = `
           <canvas class="active" aria-hidden="true"></canvas>
           <span class="prompt" data-word="prompt"></span>
           <span class="count"></span>
+          <button class="imprint" data-label="seal" aria-pressed="false" hidden><img alt="" draggable="false"></button>
         </div>
         ${weight}${weight}
       </div>
@@ -917,6 +1189,7 @@ function texture() {
   const tile = document.createElement("canvas");
   tile.width = tile.height = side;
   const ctx = tile.getContext("2d");
+  let printTile;
   function grain(cloth) {
     const pixels = ctx.createImageData(side, side);
     for (let y = 0; y < side; y++) {
@@ -930,20 +1203,27 @@ function texture() {
     }
     ctx.putImageData(pixels, 0, 0);
     if (!cloth) {
+      printTile = document.createElement("canvas");
+      printTile.width = printTile.height = side;
+      const fibres = printTile.getContext("2d");
       for (let i = 0; i < 3300; i++) {
         const x = noise() * side, y = noise() * side;
         const dx = (noise() - 0.5) * 18, dy = (noise() - 0.5) * 11;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + dx * 0.45, y + dy * 0.55 + noise() * 3, x + dx, y + dy);
-        ctx.lineWidth = 0.2 + noise() * 0.95;
-        ctx.strokeStyle = noise() > 0.5 ? "#fffefa9e" : "#6c502812";
-        ctx.stroke();
+        const bend = noise() * 3, width = 0.2 + noise() * 0.95;
+        const light = noise() > 0.5;
+        for (const dest of [ctx, fibres]) {
+          dest.beginPath();
+          dest.moveTo(x, y);
+          dest.quadraticCurveTo(x + dx * 0.45, y + dy * 0.55 + bend, x + dx, y + dy);
+          dest.lineWidth = width;
+          dest.strokeStyle = light ? "#fffefa9e" : "#6c502812";
+          dest.stroke();
+        }
       }
     }
     return "url(" + tile.toDataURL() + ")";
   }
-  surfaces = { felt: grain(true), paper: grain(false), paperTile: tile };
+  surfaces = { felt: grain(true), paper: grain(false), paperTile: printTile };
   return surfaces;
 }
 
@@ -1372,7 +1652,7 @@ canvas {
   left: 10.5%;
   width: 9%;
   aspect-ratio: 1;
-  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">%0A  <defs>%0A    <filter id="f">%0A      <feTurbulence type="fractalNoise" baseFrequency=".23" numOctaves="3" result="n" seed="3"/>%0A      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.3" xChannelSelector="R" yChannelSelector="G"/>%0A    </filter>%0A  </defs>%0A  <g filter="url(%23f)" fill="none" stroke="%23c7432b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">%0A    <path d="M4 5 60 4 59 59 5 60Z"/>%0A    <path d="M15 13H49V25H15M11 19H53M32 10V36M15 31H49M11 37H53M15 42H49V54H15ZM16 48H48" stroke-width="3.45"/>%0A  </g>%0A</svg>%0A') center / contain no-repeat;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 64 64">%0A  <defs>%0A    <filter id="f">%0A      <feTurbulence type="fractalNoise" baseFrequency=".23" numOctaves="3" result="n" seed="3"/>%0A      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.3" xChannelSelector="R" yChannelSelector="G"/>%0A    </filter>%0A  </defs>%0A  <g filter="url(%23f)" fill="none" stroke="%23c7432b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">%0A    <path d="M4 5 60 4 59 59 5 60Z"/>%0A    <path d="M15 13H49V25H15M11 19H53M32 10V36M15 31H49M11 37H53M15 42H49V54H15ZM16 48H48" stroke-width="3.45"/>%0A  </g>%0A</svg>%0A') center / contain no-repeat;
   transform: rotate(-4deg);
   mix-blend-mode: multiply;
 }
@@ -2351,6 +2631,106 @@ dialog button:focus-visible {
     font-size: clamp(11px, 5.7cqw, 15px);
   }
 }
+.pair .current {
+  font-size: calc(var(--d) * .36);
+  writing-mode: vertical-rl;
+}
+.pair .label {
+  top: 1.5%;
+}
+.pair .caption {
+  bottom: 1.5%;
+}
+.pair .model {
+  width: 90%;
+  height: 90%;
+  left: 5%;
+  top: 5%;
+}
+.pair .result {
+  gap: .85em;
+}
+.pair .hint {
+  font-size: .8em;
+}
+.parts {
+  color: var(--gold);
+  font-size: .87em;
+  white-space: nowrap;
+}
+.parts:empty {
+  display: none;
+}
+.imprint {
+  position: absolute;
+  left: 7.7%;
+  bottom: 8.66%;
+  z-index: 3;
+  width: 7.8%;
+  min-height: 0;
+  aspect-ratio: 1;
+  transform: rotate(-3.1deg);
+  mix-blend-mode: multiply;
+}
+.imprint img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.imprint::before {
+  content: "";
+  position: absolute;
+  width: max(44px, 115%);
+  height: max(44px, 115%);
+}
+.imprint[aria-pressed=false] {
+  outline: 1px dashed #ab897b;
+}
+.imprint[aria-pressed=false] img {
+  opacity: .18;
+}
+.imprint:focus-visible {
+  outline-color: var(--red);
+}
+@container board (max-width:559px) or ((max-width:970px) and (max-aspect-ratio:4/5)) {
+  .pair .model {
+    width: 82%;
+    height: 82%;
+    left: 9%;
+    top: 9%;
+  }
+  .pair .result {
+    gap: .3em;
+  }
+  .space.pair .hint {
+    font-size: .83em;
+  }
+  .tiles button b {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 550px) {
+  .tiles button b {
+    font-size: 20px;
+  }
+  .space:lang(ja) .tiles button:nth-child(n+4) b {
+    font-size: 17px;
+  }
+  .space:lang(ja) .tiles button span {
+    font-size: 11px;
+  }
+}
+@container board (max-height:513px) and (min-width:560px) {
+  .pair .result {
+    gap: 2px;
+  }
+  .feedback {
+    text-align: center;
+  }
+  .parts {
+    font-size: .78em;
+  }
+}
 `;
 
 // src/shodo.js
@@ -2384,7 +2764,7 @@ function paintStroke(ctx, stroke2, seed, brushScale, live = false) {
     ctx.fill();
   }
 }
-function mount(container, { character = "木", language = "ja", onResult, onLanguageChange } = {}) {
+function mount(container, { character = "木", language = "ja", seal = true, onResult, onLanguageChange } = {}) {
   function lookup(name) {
     const m = models.find((item) => item.name === name);
     if (!m) throw new RangeError("Unknown shodo character: " + name);
@@ -2396,6 +2776,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
   const $ = (selector) => root.querySelector(selector);
   root.innerHTML = "<style>" + style_default + "</style>" + markup;
   $(".name").src = title_default;
+  $(".imprint img").src = seal_default;
   const space = $(".space");
   const { felt, paper, paperTile } = texture();
   space.style.setProperty("--felt", felt);
@@ -2411,6 +2792,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
   const catalog2 = $(".catalog");
   const sharing = $(".sharing");
   let words, picture, pending, brushScale, demoIndex;
+  let exportError = false, disposed = false;
   const demoInk = surface(document.createElement("canvas"));
   const strokes = [];
   let reference, result = null, active = null, tracing = false;
@@ -2424,6 +2806,9 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
     $(".prompt").hidden = tracing || !blank || Boolean(active);
     $(".count").hidden = done;
     $(".save").disabled = $(".share").disabled = !picture;
+    $(".imprint").hidden = !done;
+    $(".imprint").setAttribute("aria-pressed", String(seal));
+    $(".imprint").title = words.seal;
     $(".count").textContent = strokes.length + " / " + words.strokeCount(model.paths.length);
     space.classList.toggle("scored", done);
     $(".writing").classList.toggle("done", done);
@@ -2433,11 +2818,13 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
     $(".play span").textContent = demoFrame ? words.playback(demoIndex) : words.play;
     if (result) {
       $(".grade b").textContent = result.percent;
-      $(".hint").textContent = result.hint;
+      $(".parts").textContent = result.perCharacter?.map((p) => p.character + " " + p.percent + "%").join("　") || "";
+      $(".hint").textContent = exportError ? words.exportFailed : result.hint;
     }
   }
   function describe() {
     $(".current").textContent = model.name;
+    space.classList.toggle("pair", Boolean(model.counts));
     const subtitle = caption(model, language);
     $(".mobile-meaning").textContent = model.meaning;
     $(".caption span:first-child").textContent = language === "en" ? model.meaning + " · " : "";
@@ -2466,7 +2853,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
       tab.querySelector("small").textContent = language === "en" ? item.romaji : words.strokeCount(item.paths.length);
       tab.title = caption(item, language) + " · " + words.strokeCount(item.paths.length);
     }
-    if (result) result = { ...result, hint: score(model.paths, strokes, language).hint };
+    if (result) result = { ...result, ...scoreModel(model, strokes, language) };
     describe();
     update();
     onLanguageChange?.(language);
@@ -2533,23 +2920,43 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
     function draw(time) {
       const t = duration ? limit((time - start) / duration) : 1;
       wipe(overlay);
+      overlay.save();
+      if (model.counts) {
+        overlay.translate(500, 500);
+        overlay.scale(0.98, 1.37);
+        overlay.translate(-500, -500);
+      }
       paint(overlay, ring, { progress: 1 - (1 - t) ** 1.54, mark: true });
+      overlay.restore();
       if (t < 1) ringFrame = requestAnimationFrame(draw);
     }
     draw(start);
   }
+  function renderArtwork() {
+    picture?.dispose();
+    picture = null;
+    exportError = false;
+    const stamped = seal;
+    const task = pending = Promise.resolve(pending).then(async () => {
+      if (task !== pending || disposed || !result) return;
+      try {
+        const image = await artwork((ctx) => {
+          strokes.forEach((s, i) => paintStroke(ctx, s, i + 1, brushScale));
+        }, paperTile, stamped ? $(".imprint img") : null);
+        if (task !== pending || !result || disposed) return image.dispose();
+        picture = image;
+      } catch {
+        if (task !== pending || !result || disposed) return;
+        exportError = true;
+      }
+      update();
+    });
+    update();
+  }
   function finish() {
     if (active || result || !strokes.length) return;
     stopDemo();
-    const assessment = score(model.paths, strokes, language);
-    const task = pending = artwork(pad, paperTile);
-    task.then((image) => {
-      if (task !== pending) return image.dispose();
-      picture = image;
-      update();
-    }).catch(() => {
-      if (task === pending) $(".hint").textContent = words.exportFailed;
-    });
+    const assessment = scoreModel(model, strokes, language);
     result = {
       ...assessment,
       character: model.name,
@@ -2557,7 +2964,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
       passed: assessment.percent >= 60,
       traced: strokes.some((stroke2) => stroke2[0].guided)
     };
-    update();
+    renderArtwork();
     if (result.passed) animateRing();
     const detail = result;
     container.dispatchEvent(new CustomEvent("shodo:result", { bubbles: true, composed: true, detail }));
@@ -2623,7 +3030,8 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
     stopDemo();
     strokes.length = 0;
     picture?.dispose();
-    result = picture = pending = null;
+    result = picture = null;
+    exportError = false;
     sharing.close();
     $(".preview").removeAttribute("src");
     wipe(ink);
@@ -2633,7 +3041,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
   function select(name) {
     model = lookup(name);
     describe();
-    brushScale = Math.max(0.61, 1 - Math.max(0, model.paths.length - 4) * 0.085);
+    brushScale = model.counts ? 0.49 : Math.max(0.48, 1 - Math.max(0, model.paths.length - 4) * 0.078);
     wipe(ghost);
     reference = model.paths.map((s, i) => prepare(s, { seed: i + 1, scale: brushScale }));
     for (const path of reference) paint(ghost, path);
@@ -2688,6 +3096,11 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
   $(".finish").onclick = finish;
   $(".save").onclick = $(".export").onclick = () => picture?.download(filename());
   $(".share").onclick = shareArt;
+  $(".imprint").onclick = () => {
+    if (!result) return;
+    seal = !seal;
+    renderArtwork();
+  };
   $(".language").onclick = () => setLanguage(language === "ja" ? "en" : "ja");
   $(".choose").onclick = () => {
     stopDemo();
@@ -2719,6 +3132,7 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
       catalog2.close();
       sharing.close();
       picture?.dispose();
+      disposed = true;
       picture = pending = null;
       host.remove();
     }
@@ -2727,5 +3141,6 @@ function mount(container, { character = "木", language = "ja", onResult, onLang
 export {
   models,
   mount,
-  score
+  score,
+  scoreModel
 };

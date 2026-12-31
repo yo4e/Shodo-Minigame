@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { score } from "../src/score.js";
+import { score, scoreModel } from "../src/score.js";
 import { models } from "../src/models.js";
 
 function interpolate(path, jitter = 0) {
@@ -119,3 +119,21 @@ test("long characters cannot earn a red circle by omitting a stroke or filling i
   assert.equal(score(paths, [...first, jitter], "en").hint, "Draw stroke 12");
   assert.equal(score(paths, [...first, [...paths.at(-1)].reverse()], "en").hint, "Reverse stroke 12");
 });
+
+for (const model of models.filter(m => m.counts)) {
+  test(model.name + " / separate spatial scoring and writing order", () => {
+    const top = model.paths.slice(0, model.counts[0]);
+    const bottom = model.paths.slice(model.counts[0]);
+    const correct = scoreModel(model, model.paths);
+    assert.equal(correct.percent, 100);
+    assert.deepEqual(correct.perCharacter.map(r => r.percent), [100, 100]);
+    for (const variant of [[...top.slice(1), ...bottom], [...top, top[0], ...bottom], bottom]) {
+      const partial = scoreModel(model, variant, "en");
+      assert.equal(partial.perCharacter[1].percent, 100);
+      assert.ok(partial.perCharacter[0].percent < 60 && partial.percent < 60);
+    }
+    const reversed = scoreModel(model, [...bottom, ...top], "en");
+    assert.ok(reversed.percent < 60);
+    assert.match(reversed.hint, /top to bottom/);
+  });
+}

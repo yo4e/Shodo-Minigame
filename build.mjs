@@ -1,6 +1,7 @@
 import { build } from "esbuild";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
+const license = (await readFile("LICENSE", "utf8")).trim();
 const config = {
   bundle: true,
   target: "es2022",
@@ -16,7 +17,7 @@ config.plugins = [{
   }
 }];
 await mkdir("dist", { recursive: true });
-await build({ ...config, entryPoints: ["src/shodo.js"], format: "esm", outfile: "dist/shodo.js" });
+await build({ ...config, entryPoints: ["src/shodo.js"], format: "esm", banner: { js: "/*! " + license + " */" }, outfile: "dist/shodo.js" });
 const bundle = await build({
   ...config, format: "iife", write: false,
   stdin: {
@@ -35,6 +36,9 @@ const bundle = await build({
 });
 await writeFile("index.html", `<!doctype html>
 <html lang="ja">
+<!--
+${license}
+-->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -1,5 +1,6 @@
-# 書道ミニゲーム（Roblox）
-小倉城本編に組み込む前に、書き心地と採点を確かめる独立試遊版。Roblox Studioで `dist/Shodo.rbxlx` を開き、Play（F5）で開始します。公開はしていません。
+# 書の間の初期試作（Roblox）
+
+Web版の出発点となった独立したLuau版です。収録は木・山・川の3字で、ブラウザ版の作品出力や日英UIは含みません。[現行のWeb版](../README.md)とは別に、Roblox Studioで `dist/Shodo.rbxlx` を開き、Play（F5）で試せます。このプロジェクトにRoblox Studio本体やサードパーティのモデルは含みません。
 
 ## 遊び方
 - 左のお手本を見て右の半紙へマウスまたはタッチで書き写す。
@@ -8,7 +9,7 @@
 
 ## 組み込み
 `src` はLuauのみの独自実装。Models（正規化した独自の見本座標）、Scoring（弧長で再サンプリングし位置・長さ・端点・順序を照合）、Brush（入り抜きの可変幅、線の近似描画）、ShodoUI（UIと入力）に分離。物理筆圧は使用しない。筆跡の輪郭は幾何学的近似で、本格的な毛筆のにじみ・かすれは今後。
-茶室側から同じモジュールを配置したコンテナで `require(container.ShodoUI).mount(playerGui)` を呼ぶとScreenGuiが返る。閉じるときは返り値のDestroy。グローバル入力接続を解除する。統合側で移動入力・他のHUDを一時停止して戻すこと。本編の既存データ、保存、公開、権限設定は未変更。
+組み込み先のゲームに同じモジュールを配置し、 `require(container.ShodoUI).mount(playerGui)` を呼ぶとScreenGuiが返る。閉じるときは返り値のDestroy。グローバル入力接続を解除する。統合側で移動入力・他のHUDを一時停止して戻すこと。保存処理やゲームの公開設定は組み込み先で管理してください。
 
 ## ビルド
 Mac/LinuxのPython 3（標準ライブラリ）で `python3 build.py`。再現可能なRBXLXビルド。

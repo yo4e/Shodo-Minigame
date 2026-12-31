@@ -107,3 +107,32 @@ export function score(target, actual, lang = "ja") {
     hint: feedback(refs, strokes, values, percent, lang),
   };
 }
+
+// Split by where the player actually wrote. A missed stroke in the top
+// character must not shift every stroke of the second character by one.
+export function scoreModel(model, actual, lang = "ja") {
+  if (!model.counts) return score(model.paths, actual, lang);
+  const groups = [[], []];
+  let outOfOrder = false;
+  for (const stroke of actual) {
+    const bottom = stroke.reduce((sum, p) => sum + p.y - .5, 0) >= 0;
+    if (!bottom && groups[1].length) outOfOrder = true;
+    groups[Number(bottom)].push(stroke);
+  }
+  const perCharacter = groups.map((strokes, i) => {
+    const start = i ? model.counts[0] : 0;
+    // Measure in character widths to keep the same tolerances as single kanji.
+    const local = paths => paths.map(path => path.map(p => ({ x: p.x / .61, y: p.y / .61 })));
+    const refs = model.paths.slice(start, start + model.counts[i]);
+    return { character: model.name[i], ...score(local(refs), local(strokes), lang) };
+  });
+  const [a,b] = perCharacter;
+  const weaker = a.percent <= b.percent ? a : b;
+  const perStroke = perCharacter.flatMap(part => part.perStroke);
+  const incomplete = groups.some((g, i) => g.length !== model.counts[i]);
+  const cap = outOfOrder || incomplete || weaker.percent < 60 ? 59 : 100;
+  const percent = Math.min(cap, Math.round((a.percent + b.percent) / 2));
+  const hint = outOfOrder ? (lang === "en" ? "Write top to bottom" : "上の字から書こう")
+    : weaker.percent >= 90 ? weaker.hint : weaker.character + " · " + weaker.hint;
+  return { percent, hint, perCharacter, perStroke };
+}

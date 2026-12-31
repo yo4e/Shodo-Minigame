@@ -1,15 +1,36 @@
 {
-  "name": "shodo-minigame",
+  "name": "@yo4e/shodo-minigame",
   "private": true,
   "type": "module",
   "exports": "./dist/shodo.js",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:browser": "npm run build && node test/browser.mjs"
+    "test:browser": "npm run build && node test/browser.mjs",
+    "package": "npm run build && python3 package_release.py",
+    "test:package": "node test/package.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
     "playwright-core": "1.56.1"
-  }
+  },
+  "version": "1.0.0",
+  "description": "Japanese calligraphy practice for the browser, as a standalone game or embeddable ES module.",
+  "license": "MIT",
+  "author": "yo4e",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yo4e/Shodo-Minigame.git"
+  },
+  "homepage": "https://yo4e.github.io/Shodo-Minigame/",
+  "files": [
+    "index.html",
+    "dist/shodo.js",
+    "examples/iframe.html",
+    "examples/module.html",
+    "README.en.md",
+    "THIRD_PARTY.md",
+    "CHANGELOG.md",
+    "docs/desk.jpg"
+  ]
 }

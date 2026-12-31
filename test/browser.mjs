@@ -78,9 +78,9 @@ async function desk(width, height, touch) {
 async function desktop() {
   const { page, $, tap, stroke, write, grade, screenshot, pixels, choose } = await desk(1440, 900, false);
   assert.equal(await $(".current").textContent(), "一");
-  assert.equal(await $("[data-index]").count(), 24);
+  assert.equal(await $("[data-index]").count(), 30);
   await tap(".previous");
-  assert.equal(await $(".current").textContent(), "春");
+  assert.equal(await $(".current").textContent(), "日本");
   await tap(".forward");
   await choose("木");
   const tree = paths("木");
@@ -138,14 +138,25 @@ async function desktop() {
   await page.waitForTimeout(820);
   assert(await pixels(".active", "red") > 20000);
   await screenshot("Shodo-Result");
+  await page.screenshot({path: "artifacts/desk.jpg", quality: 87});
+  assert.equal(await $(".imprint").getAttribute("aria-pressed"), "true");
+  const print = page.waitForEvent("download");
+  await tap(".save");
+  const artwork = await print;
+  await artwork.saveAs("artifacts/Shodo-Tree.png");
+  const withSeal = await readFile(await artwork.path());
+  assert.deepEqual([withSeal.readUInt32BE(16), withSeal.readUInt32BE(20)], [2916, 4008]);
+  await tap(".imprint");
+  assert.equal(await $(".imprint").getAttribute("aria-pressed"), "false");
   const saved = page.waitForEvent("download");
   await tap(".save");
   const file = await saved;
   assert.equal(file.suggestedFilename(), "書の間-木.png");
   const png = await readFile(await file.path());
   assert(png.length > 15000);
+  assert(!withSeal.equals(png));
   assert.equal(png.toString("ascii", 12, 16), "IHDR");
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1215, 1670]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2916, 4008]);
   await tap(".language");
   assert.equal(await $(".grade b").textContent(), String(result.percent));
   assert.match(await $(".hint").textContent(), /[A-Za-z]/);
@@ -191,7 +202,7 @@ async function desktop() {
     const sameFile = preview.length === shared.length && preview.every((v, i) => v === shared[i]);
     return [canvas.width, canvas.height, dark > 5000, red, sameFile];
   });
-  assert.deepEqual(info, [1215, 1670, true, 0, true]);
+  assert.deepEqual(info, [2916, 4008, true, 0, true]);
   await tap(".copy");
   await page.waitForFunction(() => window.copied);
   assert.equal(await page.evaluate(() => window.copied), png.length);
@@ -254,12 +265,30 @@ async function mobile() {
   await page.waitForTimeout(810);
   await screenshot("Shodo-Landscape");
   await tap(".next");
+  assert.equal(await $(".current").textContent(), "侍");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await choose("希望");
+  await write(paths("希望"));
+  const both = await grade();
+  assert.equal(both.perCharacter.length, 2);
+  assert(both.perCharacter.every(part => part.percent >= 95));
+  assert.match(await $(".parts").textContent(), /希.*望/);
+  const saved = page.waitForEvent("download");
+  await tap(".save");
+  await (await saved).saveAs("artifacts/Shodo-Hope.png");
+  await page.waitForTimeout(800);
+  await screenshot("Shodo-Pair");
+  await choose("日本");
+  await write(paths("日本"));
+  assert((await grade()).percent >= 95);
+  await tap(".next");
   assert.equal(await $(".current").textContent(), "一");
   await page.close();
 }
 
 async function layouts() {
   const { page, $, tap, grade } = await desk(1440,900,false);
+  await tap(".previous");
   for (const state of ["ja", "en", "enResult", "jaResult"]) {
     if (state === "en" || state === "jaResult") await tap(".language");
     if (state === "enResult") {
@@ -271,7 +300,7 @@ async function layouts() {
       await page.setViewportSize({width,height});
       const status = await $(".space").evaluate(el => {
         const pad = el.querySelector(".ink").getBoundingClientRect();
-        const controls = [...el.querySelectorAll(".stage button")].map(b => b.getBoundingClientRect())
+        const controls = [...el.querySelectorAll(".stage button, .parts, .hint")].map(b => b.getBoundingClientRect())
           .filter(b => b.width && b.height);
         return {
           overflow: [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight],

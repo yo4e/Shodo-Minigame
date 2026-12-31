@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shodo · ES module example</title>
+  <style>
+    body { margin: 0; background: #172931; color: #fcf3de; text-align: center }
+    #practice { height: calc(100dvh - 36px) }
+    output { font: 16px/36px system-ui }
+  </style>
+</head>
+<body>
+  <main id="practice"></main>
+  <output id="score" aria-live="polite">Last score —</output>
+  <script type="module">
+    import { mount } from "../dist/shodo.js";
+
+    const game = mount(document.querySelector("#practice"), {
+      character: "侍",
+      language: "en",
+      onResult({ character, percent }) {
+        document.querySelector("#score").value = "Last score · " + character + " " + percent + "%";
+      }
+    });
+
+    // In a single-page app, call game.destroy() before removing the container.
+  </script>
+</body>
+</html>

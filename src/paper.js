@@ -11,6 +11,7 @@ export function texture() {
   const tile = document.createElement("canvas");
   tile.width = tile.height = side;
   const ctx = tile.getContext("2d");
+  let printTile;
   function grain(cloth) {
     const pixels = ctx.createImageData(side, side);
     for (let y = 0; y < side; y++) {
@@ -24,20 +25,28 @@ export function texture() {
     }
     ctx.putImageData(pixels, 0, 0);
     if (!cloth) {
+      // Keep the export light enough for a mobile share sheet. Retain the
+      // long paper fibres, leaving out the screen's high-frequency noise.
+      printTile = document.createElement("canvas");
+      printTile.width = printTile.height = side;
+      const fibres = printTile.getContext("2d");
       for (let i = 0; i < 3300; i++) {
         const x = noise() * side, y = noise() * side;
         const dx = (noise() - .5) * 18, dy = (noise() - .5) * 11;
-        ctx.beginPath();
-        ctx.moveTo(x,y);
-        ctx.quadraticCurveTo(x + dx * .45, y + dy * .55 + noise() * 3, x + dx, y + dy);
-        ctx.lineWidth = .2 + noise() * .95;
-        ctx.strokeStyle = noise() > .5 ? "#fffefa9e" : "#6c502812";
-        ctx.stroke();
+        const bend = noise() * 3, width = .2 + noise() * .95;
+        const light = noise() > .5;
+        for (const dest of [ctx, fibres]) {
+          dest.beginPath();
+          dest.moveTo(x,y);
+          dest.quadraticCurveTo(x + dx * .45, y + dy * .55 + bend, x + dx, y + dy);
+          dest.lineWidth = width;
+          dest.strokeStyle = light ? "#fffefa9e" : "#6c502812";
+          dest.stroke();
+        }
       }
     }
     return "url(" + tile.toDataURL() + ")";
   }
-  // The last tile is the same hanshi used in the exported artwork.
-  surfaces = { felt: grain(true), paper: grain(false), paperTile: tile };
+  surfaces = { felt: grain(true), paper: grain(false), paperTile: printTile };
   return surfaces;
 }
