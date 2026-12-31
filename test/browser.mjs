@@ -9,6 +9,8 @@ const browser = await chromium.launch(process.env.CHROME_PATH
   : { channel: "chrome" });
 const url = pathToFileURL(process.cwd() + "/index.html").href;
 const errors = [];
+const paths = name => models.find(m => m.name === name).paths;
+const tile = name => '[data-index="' + models.findIndex(m => m.name === name) + '"]';
 await mkdir("artifacts", { recursive: true });
 
 async function desk(width, height, touch) {
@@ -65,12 +67,23 @@ async function desk(width, height, touch) {
     }
     return hits;
   }, color);
-  return { page, $, tap, stroke, write, grade, screenshot, pixels, send };
+  const choose = async name => {
+    await tap(".choose");
+    await tap(tile(name));
+    assert.equal(await $(".current").textContent(), name);
+  };
+  return { page, $, tap, stroke, write, grade, screenshot, pixels, send, choose };
 }
 
 async function desktop() {
-  const { page, $, tap, stroke, write, grade, screenshot, pixels } = await desk(1440, 900, false);
-  const tree = models[0].paths;
+  const { page, $, tap, stroke, write, grade, screenshot, pixels, choose } = await desk(1440, 900, false);
+  assert.equal(await $(".current").textContent(), "一");
+  assert.equal(await $("[data-index]").count(), 24);
+  await tap(".previous");
+  assert.equal(await $(".current").textContent(), "春");
+  await tap(".forward");
+  await choose("木");
+  const tree = paths("木");
   assert(await $(".finish").isDisabled());
   assert(await $(".name").evaluate(el => el.naturalWidth > 0));
   // The lower paper margin is writable, beyond y = 1 in model space.
@@ -85,14 +98,26 @@ async function desktop() {
   assert(await $(".finish").isDisabled());
   await screenshot("Shodo-Desk");
   await tap(".help");
-  await tap("dialog button");
+  await tap(".how button");
   await tap(".play");
   await page.waitForFunction(() => document.querySelector("main div").shadowRoot
     .querySelector(".play").getAttribute("aria-pressed") === "false");
   await tap(".trace");
   assert(await $(".ghost").isVisible());
   await stroke(tree[0]);
-  assert(await pixels(".ink") > 5000);
+  const ink = await pixels(".ink");
+  assert(ink > 5000);
+  await tap(".language");
+  assert.equal(await $(".space").getAttribute("lang"), "en");
+  assert.equal(await $(".caption").textContent(), "Tree · ki");
+  await tap(".choose");
+  assert.deepEqual(await $("[data-index]").evaluateAll(buttons => buttons.map(b =>
+    [b.querySelector("b").textContent, b.querySelector("span").textContent, b.querySelector("small").textContent])),
+    models.map(m => [m.name, m.meaning, m.romaji]));
+  await screenshot("Kanji-English");
+  await tap(tile("木"));
+  await tap(".language");
+  assert.equal(await pixels(".ink"), ink);
   await tap(".undo");
   assert.equal(await pixels(".ink"), 0);
   await stroke(tree[0]);
@@ -121,6 +146,63 @@ async function desktop() {
   assert(png.length > 15000);
   assert.equal(png.toString("ascii", 12, 16), "IHDR");
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1215, 1670]);
+  await tap(".language");
+  assert.equal(await $(".grade b").textContent(), String(result.percent));
+  assert.match(await $(".hint").textContent(), /[A-Za-z]/);
+  assert.equal(await page.evaluate(() => window.results.length), 1);
+  await screenshot("Shodo-English");
+  // Intercept the platform boundary. No OS dialog, clipboard write or external recipient.
+  await page.evaluate(() => {
+    const stub = (key, value) => Object.defineProperty(navigator, key, { configurable: true, value });
+    stub("canShare", ({files}) => files[0]?.type === "image/png");
+    stub("share", async ({files}) => {
+      const [file] = files;
+      window.sharedFile = file;
+      window.shared = [file.name, file.type, file.size];
+    });
+    stub("clipboard", { write: async ([item]) => { window.copied = (await item.getType("image/png")).size; } });
+  });
+  await tap(".share");
+  assert.deepEqual(await page.evaluate(() => window.shared), ["Shodo-木.png", "image/png", png.length]);
+  assert(await $(".sharing").isHidden());
+  await page.evaluate(() => Object.defineProperty(navigator, "share", {
+    value: async () => { throw new DOMException("Cancelled", "AbortError"); }
+  }));
+  await tap(".share");
+  assert(await $(".sharing").isHidden());
+  await page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+  await tap(".share");
+  await $(".sharing").waitFor();
+  const info = await $(".preview").evaluate(async el => {
+    await el.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = el.naturalWidth;
+    canvas.height = el.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(el, 0, 0);
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let dark = 0, red = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] < 70) dark++;
+      if (d[i] > 155 && d[i+1] < 120) red++;
+    }
+    const preview = new Uint8Array(await (await fetch(el.src)).arrayBuffer());
+    const shared = new Uint8Array(await window.sharedFile.arrayBuffer());
+    const sameFile = preview.length === shared.length && preview.every((v, i) => v === shared[i]);
+    return [canvas.width, canvas.height, dark > 5000, red, sameFile];
+  });
+  assert.deepEqual(info, [1215, 1670, true, 0, true]);
+  await tap(".copy");
+  await page.waitForFunction(() => window.copied);
+  assert.equal(await page.evaluate(() => window.copied), png.length);
+  const fallback = page.waitForEvent("download");
+  await tap(".export");
+  const english = await fallback;
+  assert.equal(english.suggestedFilename(), "Shodo-木.png");
+  assert((await readFile(await english.path())).equals(png));
+  await tap(".sharing .dismiss");
+  await tap(".language");
+  assert.equal(await $(".hint").textContent(), result.hint);
   await tap(".retry");
   await write(tree.slice(0, -1));
   assert.equal((await grade()).passed, false);
@@ -132,65 +214,80 @@ async function desktop() {
   await write([tree[1], tree[0], ...tree.slice(2)]);
   assert.equal((await grade()).passed, false);
   await tap(".next");
-  await write(models[1].paths);
+  assert.equal(await $(".current").textContent(), "天");
+  await choose("川");
+  await write(paths("川"));
   assert.equal((await grade()).percent, 100);
   await tap(".next");
-  await write(models[2].paths);
+  await write(paths("山"));
   assert.equal((await grade()).percent, 100);
   await tap(".next");
-  assert.equal(await $("[data-index='0']").getAttribute("aria-pressed"), "true");
+  assert.equal(await $(".current").textContent(), "木");
   await page.close();
 }
 
 async function mobile() {
-  const { page, $, tap, stroke, write, grade, screenshot, pixels, send } = await desk(390, 844, true);
+  const { page, $, tap, stroke, write, grade, screenshot, pixels, send, choose } = await desk(390, 844, true);
+  await choose("木");
   await tap(".trace");
   await send("touchStart", [{x:150,y:460}]);
   await send("touchCancel", []);
   assert(await $(".finish").isDisabled());
-  await write(models[0].paths);
+  await write(paths("木"));
   const result = await grade();
   assert(result.traced && result.percent >= 99, JSON.stringify(result));
   await page.waitForTimeout(810);
   assert(await pixels(".active", "red") > 20000);
   await screenshot("Shodo-Touch");
-  await tap(".next");
-  await stroke(models[1].paths[0]);
+  await tap(".language");
+  assert(await $(".mobile-meaning").isVisible());
+  assert.equal(await $(".mobile-meaning").textContent(), "Tree");
+  await choose("山");
+  await stroke(paths("山")[0]);
   await page.setViewportSize({ width: 844, height: 390 });
   assert(await pixels(".ink") > 5000);
-  await write(models[1].paths.slice(1));
+  await write(paths("山").slice(1));
   assert((await grade()).percent >= 99);
-  await tap(".next");
-  await write(models[2].paths);
+  await choose("春");
+  await write(paths("春"));
   assert((await grade()).percent >= 99);
   await page.waitForTimeout(810);
   await screenshot("Shodo-Landscape");
+  await tap(".next");
+  assert.equal(await $(".current").textContent(), "一");
   await page.close();
 }
 
 async function layouts() {
-  const { page, $ } = await desk(1440,900,false);
-  for (const [width,height] of [[320,568],[360,640],[375,667],[390,844],[430,932],[568,320],
-    [667,375],[844,390],[915,412],[600,600],[700,720],[768,1024],[1024,768],[1280,720],[1440,900]]) {
-    await page.setViewportSize({width,height});
-    const status = await $(".space").evaluate(el => {
-      const pad = el.querySelector(".ink").getBoundingClientRect();
-      const controls = [...el.querySelectorAll(".stage button")].map(b => b.getBoundingClientRect())
-        .filter(b => b.width && b.height);
-      return {
-        overflow: [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight],
-        clipped: controls.some(r => r.x < 0 || r.y < 0 || r.right > el.clientWidth + .5 || r.bottom > el.clientHeight + .5),
-        pad: Math.round(pad.width)
-      };
-    });
-    for (const selector of [".paper.sample", ".paper.writing"]) {
-      const box = await $(selector).boundingBox();
-      assert(box && box.width > 0 && box.height > 0, selector + " must be visible");
-      assert(Math.abs(box.width - box.height * 243 / 334) <= 1,
-        `${width}x${height} ${selector} expected 243:334, saw ${box.width}x${box.height}`);
+  const { page, $, tap, grade } = await desk(1440,900,false);
+  for (const state of ["ja", "en", "enResult", "jaResult"]) {
+    if (state === "en" || state === "jaResult") await tap(".language");
+    if (state === "enResult") {
+      await tap(".ink");
+      await grade();
     }
-    console.log(width, height, status);
-    if (status.clipped || Math.max(...status.overflow) > 1) errors.push([width, height, status]);
+    for (const [width,height] of [[320,568],[360,640],[375,667],[390,844],[430,932],[568,320],
+      [667,375],[844,390],[915,412],[600,600],[700,720],[768,1024],[1024,768],[1280,720],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      const status = await $(".space").evaluate(el => {
+        const pad = el.querySelector(".ink").getBoundingClientRect();
+        const controls = [...el.querySelectorAll(".stage button")].map(b => b.getBoundingClientRect())
+          .filter(b => b.width && b.height);
+        return {
+          overflow: [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight],
+          clipped: controls.some(r => r.x < 0 || r.y < 0 || r.right > el.clientWidth + .5 || r.bottom > el.clientHeight + .5),
+          pad: Math.round(pad.width)
+        };
+      });
+      for (const selector of [".paper.sample", ".paper.writing"]) {
+        const box = await $(selector).boundingBox();
+        assert(box && box.width > 0 && box.height > 0, selector + " must be visible");
+        assert(Math.abs(box.width - box.height * 243 / 334) <= 1,
+          `${width}x${height} ${selector} expected 243:334, saw ${box.width}x${box.height}`);
+      }
+      if (status.clipped || Math.max(...status.overflow) > 1) errors.push([state, width, height, status]);
+    }
+    console.log(state, "checked 15 layouts");
   }
   await page.close();
 }
@@ -205,7 +302,7 @@ async function embed() {
     return route.fulfill({ contentType: "text/html", body: `
       <!doctype html><meta charset="utf-8">
       <section style="width:710px;height:650px;float:left"></section>
-      <iframe title="書道" width="390" height="710" src="/practice"></iframe>
+      <iframe title="書道" width="390" height="710" src="/practice?kanji=木&lang=en"></iframe>
       <script type="module">
         import { mount } from "./shodo.js";
         const host = document.querySelector("section");
@@ -216,20 +313,22 @@ async function embed() {
   });
   await page.goto("https://shodo.test/");
   const game = page.locator("section");
-  assert.equal(await game.locator('[aria-pressed="true"]').textContent(), "山");
+  assert.equal(await game.locator(".current").textContent(), "山");
   await game.locator(".ink").click();
   await game.locator(".finish").click();
   const [heard, data] = await page.evaluate(() => [window.heard, window.data]);
   assert.deepEqual(heard, data);
   assert.equal(data.percent, 0);
   assert.equal(data.character, "山");
-  await page.evaluate(() => { window.game.reset(); window.game.select("川"); });
-  assert.equal(await game.locator('[aria-pressed="true"]').textContent(), "川");
+  await page.evaluate(() => { window.game.reset(); window.game.select("川"); window.game.setLanguage("en"); });
+  assert.equal(await game.locator(".current").textContent(), "川");
+  assert.equal(await game.locator(".caption").textContent(), "River · kawa");
   await game.locator(".play").click();
   await page.evaluate(() => window.game.destroy());
   assert.equal(await game.locator(".ink").count(), 0);
   const frame = page.frameLocator("iframe");
-  assert.equal(await frame.locator('[aria-pressed="true"]').textContent(), "木");
+  assert.equal(await frame.locator(".current").textContent(), "木");
+  assert.equal(await frame.locator(".caption").textContent(), "Tree · ki");
   await frame.locator(".ink").click();
   await frame.locator(".finish").click();
   assert.equal(await frame.locator(".grade b").textContent(), "0");

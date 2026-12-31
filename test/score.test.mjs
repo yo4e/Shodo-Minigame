@@ -40,10 +40,18 @@ for (const { name, paths } of models) {
   });
 
   test(`${name} / order, direction and position`, () => {
-    for (const order of permutations(paths).slice(1)) {
-      const wrongOrder = score(paths, order);
-      assert.ok(wrongOrder.percent < 60, JSON.stringify(wrongOrder));
-      assert.match(wrongOrder.hint, /書き順/);
+    // Only enumerate the 33 non-canonical orders of the three legacy models.
+    if (["木", "山", "川"].includes(name) && paths.length <= 4) {
+      for (const order of permutations(paths).slice(1)) {
+        const wrongOrder = score(paths, order);
+        assert.ok(wrongOrder.percent < 60, JSON.stringify(wrongOrder));
+        assert.match(wrongOrder.hint, /書き順/);
+      }
+    }
+    if (paths.length > 1) {
+      const wrongOrder = score(paths, [...paths].reverse(), "en");
+      assert.ok(wrongOrder.percent < 60);
+      assert.equal(wrongOrder.hint, "Check stroke order");
     }
     const backwards = score(paths, paths.map(p => [...p].reverse()));
     assert.ok(backwards.percent < 30);
@@ -68,3 +76,46 @@ for (const { name, paths } of models) {
     assert.ok(score(paths, scribble).percent < 20);
   });
 }
+
+test("English feedback covers every hint and has no effect on scoring", () => {
+  const line = (x1, x2, y = .5) => [{ x: x1, y }, { x: x2, y }];
+  const middle = line(.2, .8);
+  const top = line(.2, .8, .2);
+  const cases = [
+    [[middle], [], "Try a stroke"],
+    [[middle], [middle, top], "Use 1 stroke"],
+    [[middle, top], [middle], "Use 2 strokes"],
+    [[middle], [[middle[0]]], "Draw stroke 1"],
+    [[middle], [middle], "Beautiful work!"],
+    [[middle], [line(.2, .8, .56)], "A close match"],
+    [[middle], [[...middle].reverse()], "Reverse stroke 1"],
+    [[middle, top], [top, middle], "Check stroke order"],
+    [[middle], [line(.2, .5)], "Lengthen stroke 1"],
+    [[middle], [line(.05, .95)], "Shorten stroke 1"],
+    [[middle], [top], "Check stroke 1’s shape"],
+  ];
+  for (const [target, actual, hint] of cases) {
+    const ja = score(target, actual);
+    assert.deepEqual(score(target, actual, "ja"), ja);
+    assert.deepEqual(score(target, actual, "en"), { ...ja, hint });
+  }
+});
+
+test("short ticks tolerate small length variations but not reversal", () => {
+  const tick = [{ x: .5, y: .2 }, { x: .55, y: .26 }];
+  assert.ok(score([tick], [[tick[0], { x: .54, y: .25 }]]).percent >= 85);
+  assert.ok(score([tick], [[...tick].reverse()]).percent < 15);
+});
+
+test("long characters cannot earn a red circle by omitting a stroke or filling it with a tap", () => {
+  const paths = Array.from({ length: 12 }, (_, i) => [
+    { x: .15, y: .1 + i * .07 }, { x: .85, y: .1 + i * .07 }
+  ]);
+  const first = paths.slice(0, -1);
+  const jitter = Array.from({ length: 30 }, (_, i) => ({ x: .5 + .02 * (i % 2), y: .5 }));
+  for (const actual of [first, [...first, [jitter[0]]], [...first, jitter], [...paths, jitter]]) {
+    assert.ok(score(paths, actual).percent < 60);
+  }
+  assert.equal(score(paths, [...first, jitter], "en").hint, "Draw stroke 12");
+  assert.equal(score(paths, [...first, [...paths.at(-1)].reverse()], "en").hint, "Reverse stroke 12");
+});

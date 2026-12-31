@@ -37,6 +37,7 @@ export function texture() {
     }
     return "url(" + tile.toDataURL() + ")";
   }
-  surfaces = { felt: grain(true), paper: grain(false) };
+  // The last tile is the same hanshi used in the exported artwork.
+  surfaces = { felt: grain(true), paper: grain(false), paperTile: tile };
   return surfaces;
 }

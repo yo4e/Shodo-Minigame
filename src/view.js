@@ -9,40 +9,60 @@ const check = icon('<path d="m5 12 5 5L20 6" stroke-width="2.1"/>');
 const next = icon('<path d="M3 12h17m-7-7 7 7-7 7"/>');
 const save = icon('<path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5"/>');
 const weight = '<i class="weight" aria-hidden="true"><i></i></i>';
-const tabs = models.map((m,i) => `<button data-index="${i}" aria-label="${m.name}（${m.reading}）">${m.name}</button>`).join("");
+const share = icon('<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/>');
+const chevron = icon('<path d="m8 4 8 8-8 8"/>');
+const close = icon('<path d="m5 5 14 14M19 5 5 19"/>');
+const text = key => `<span data-word="${key}"></span>`;
+const closeButton = `<form method="dialog"><button class="dismiss" data-label="close">${close}</button></form>`;
+const catalog = [1,2,3,4].map(level => `
+  <section>
+    <h3><small>0${level}</small><span data-level="${level}"></span></h3>
+    <div class="tiles">${models.map((m,i) => m.level === level ?
+      `<button data-index="${i}"><b lang="ja">${m.name}</b><span></span><small></small></button>` : "").join("")}</div>
+  </section>`).join("");
 
 export const markup = `
 <div class="space" lang="ja">
   <div class="stage">
     <header>
-      <img alt="書の間" class="name" draggable="false">
-      <nav aria-label="お題を選ぶ">${tabs}</nav>
-      <button class="help" aria-label="遊び方">${help}<span>遊び方</span></button>
+      <img class="name" draggable="false">
+      <nav data-label="choose">
+        <button class="previous" data-label="previous">${chevron}</button>
+        <button class="choose" aria-haspopup="dialog">
+          <b class="current" lang="ja"></b>
+          <span class="topic"><small></small>${text("choose")}</span>${chevron}
+        </button>
+        <button class="forward" data-label="next">${chevron}</button>
+      </nav>
+      <div class="options">
+        <button class="language" data-label="language">${text("language")}${text("short")}</button>
+        <button class="help" data-label="help" aria-haspopup="dialog">${help}${text("help")}</button>
+      </div>
     </header>
     <div class="desk">
       <div class="paper sample">
-        <div class="sheet">
-          <canvas class="model" aria-label="お手本"></canvas>
-        </div>
-        <span class="label">お手本</span>
+        <div class="sheet"><canvas class="model"></canvas></div>
+        <span class="label" data-word="sample"></span>
+        <span class="mobile-meaning" aria-hidden="true"></span>
         <i class="seal" aria-hidden="true"></i>
+        <span class="caption"><span></span><span></span></span>
       </div>
       <div class="tools">
         <div class="practice">
-          <button class="play">${play}<span>筆順を見る</span></button>
-          <button class="trace" role="switch" aria-checked="false"><i></i>なぞり書き</button>
+          <button class="play">${play}<span></span></button>
+          <button class="trace" role="switch" aria-checked="false"><i></i>${text("trace")}</button>
         </div>
         <div class="result" role="status" hidden>
-          <div class="grade"><span>類似度</span><b></b><small>%</small></div>
+          <div class="grade">${text("grade")}<b></b><small>%</small></div>
           <span class="hint"></span>
         </div>
       </div>
       <div class="paper writing">
         <div class="sheet">
           <canvas class="ghost" aria-hidden="true" hidden></canvas>
-          <canvas class="ink" aria-label="半紙"></canvas>
+          <canvas class="ink" data-label="paper"></canvas>
           <canvas class="active" aria-hidden="true"></canvas>
-          <span class="prompt">ここに書く</span>
+          <span class="prompt" data-word="prompt"></span>
           <span class="count"></span>
         </div>
         ${weight}${weight}
@@ -50,23 +70,38 @@ export const markup = `
       <div class="utensils" aria-hidden="true"><i class="brushes"></i><i class="suzuri"></i></div>
       <div class="actions">
         <div class="writing-tools">
-          <button class="undo">${undo}一画戻す</button>
-          <button class="clear">${clear}書き直す</button>
-          <button class="finish main">採点する${check}</button>
+          <button class="undo">${undo}${text("undo")}</button>
+          <button class="clear">${clear}${text("clear")}</button>
+          <button class="finish main">${text("finish")}${check}</button>
         </div>
         <div class="finished-tools" hidden>
-          <button class="save" aria-label="作品を保存" title="作品を保存">${save}</button>
-          <button class="retry">${clear}もう一度</button>
-          <button class="next main">次の文字${next}</button>
+          <button class="save">${save}${text("save")}</button>
+          <button class="share">${share}${text("share")}</button>
+          <button class="retry">${clear}${text("retry")}</button>
+          <button class="next main">${text("next")}${next}</button>
         </div>
       </div>
     </div>
   </div>
-  <dialog aria-label="遊び方">
-    <h2>遊び方</h2>
-    <p>木・山・川から一文字選び、お手本を見ながら半紙に指やマウスで書きます。</p>
-    <p>ゆっくり運ぶと太く、速く払うと細くなります。迷ったら「筆順を見る」や「なぞり書き」を試してみてください。</p>
-    <p>「採点する」でお手本との類似度を表示します。形・位置・長さ・向き・筆順・画数を比べ、60%以上で朱丸がつきます。</p>
-    <form method="dialog"><button class="main">閉じる</button></form>
+  <dialog class="how" data-label="help">
+    <h2 data-word="help"></h2>
+    <p></p><p></p><p></p>
+    <form method="dialog"><button class="main" data-word="close"></button></form>
+  </dialog>
+  <dialog class="catalog" data-label="choose">
+    ${closeButton}
+    <h2 data-word="choose"></h2>
+    ${catalog}
+  </dialog>
+  <dialog class="sharing" data-label="shareTitle">
+    ${closeButton}
+    <h2 data-word="shareTitle"></h2>
+    <img class="preview" alt="">
+    <p data-word="shareTip"></p>
+    <div class="fallback-actions">
+      <button class="export main">${save}${text("save")}</button>
+      <button class="copy" data-word="copy"></button>
+    </div>
+    <div class="copy-status" role="status"></div>
   </dialog>
 </div>`;

@@ -1,3 +1,5 @@
+import { labels, caption } from "./language.js";
+import { artwork } from "./artwork.js";
 import title from "./title.svg";
 import { prepare, paint, circle } from "./brush.js";
 import { score } from "./score.js";
@@ -30,8 +32,8 @@ function wipe(ctx) {
 }
 const limit = n => Math.max(0, Math.min(1, n));
 
-function paintStroke(ctx, stroke, seed, live = false) {
-  const path = prepare(stroke, { seed, live });
+function paintStroke(ctx, stroke, seed, brushScale, live = false) {
+  const path = prepare(stroke, { seed, live, scale: brushScale });
   if (path.length) {
     paint(ctx, path, { live });
   } else {
@@ -44,7 +46,7 @@ function paintStroke(ctx, stroke, seed, live = false) {
 }
 
 /** Mount an isolated practice desk into a sized container. No global listeners. */
-export function mount(container, { character = "木", onResult } = {}) {
+export function mount(container, { character = "木", language = "ja", onResult, onLanguageChange } = {}) {
   function lookup(name) {
     const m = models.find(item => item.name === name);
     if (!m) throw new RangeError("Unknown shodo character: " + name);
@@ -57,7 +59,7 @@ export function mount(container, { character = "木", onResult } = {}) {
   root.innerHTML = "<style>" + styles + "</style>" + markup;
   $(".name").src = title;
   const space = $(".space");
-  const { felt, paper } = texture();
+  const { felt, paper, paperTile } = texture();
   space.style.setProperty("--felt", felt);
   space.style.setProperty("--paper", paper);
   container.append(host);
@@ -68,7 +70,11 @@ export function mount(container, { character = "木", onResult } = {}) {
   const sample = surface($(".model"));
   const ghost = surface($(".ghost"));
   const overlay = surface($(".active"));
-  const dialog = $("dialog");
+  const dialog = $(".how");
+  const catalog = $(".catalog");
+  const sharing = $(".sharing");
+  let words, picture, pending, brushScale, demoIndex;
+  const demoInk = surface(document.createElement("canvas"));
   const strokes = [];
   let reference, result = null, active = null, tracing = false;
   let demoFrame, inkFrame, ringFrame;
@@ -81,18 +87,53 @@ export function mount(container, { character = "木", onResult } = {}) {
     $(".ghost").hidden = !tracing || done;
     $(".prompt").hidden = tracing || !blank || Boolean(active);
     $(".count").hidden = done;
-    $(".count").textContent = strokes.length + " / " + model.paths.length + "画";
+    $(".save").disabled = $(".share").disabled = !picture;
+    $(".count").textContent = strokes.length + " / " + words.strokeCount(model.paths.length);
+    space.classList.toggle("scored", done);
     $(".writing").classList.toggle("done", done);
     $(".undo").disabled = $(".clear").disabled = $(".finish").disabled = blank || Boolean(active);
     $(".trace").setAttribute("aria-checked", String(tracing));
     $(".play").setAttribute("aria-pressed", String(Boolean(demoFrame)));
-    $(".play span").textContent = demoFrame ? "再生を止める" : "筆順を見る";
-    for (const [i, tab] of tabs.entries()) tab.setAttribute("aria-pressed", String(model === models[i]));
-    $(".model").setAttribute("aria-label", "お手本 " + model.name + "（" + model.reading + "）");
+    $(".play span").textContent = demoFrame ? words.playback(demoIndex) : words.play;
     if (result) {
       $(".grade b").textContent = result.percent;
       $(".hint").textContent = result.hint;
     }
+  }
+
+  function describe() {
+    $(".current").textContent = model.name;
+    const subtitle = caption(model, language);
+    $(".mobile-meaning").textContent = model.meaning;
+    $(".caption span:first-child").textContent = language === "en" ? model.meaning + " · " : "";
+    $(".caption span:last-child").textContent = language === "en" ? model.romaji : model.reading;
+    $(".model").setAttribute("aria-label", [words.sample, model.name, subtitle].join(" · "));
+    $(".topic small").textContent = words.levels[model.level - 1] + " · " + (models.indexOf(model) + 1) + "/" + models.length;
+    $(".choose").setAttribute("aria-label", [words.choose, model.name, subtitle, $(".topic small").textContent].join(" · "));
+    for (const [i, tab] of tabs.entries()) tab.setAttribute("aria-pressed", String(models[i] === model));
+  }
+
+  function setLanguage(next) {
+    if (next !== "ja" && next !== "en") throw new RangeError("Unsupported language");
+    language = next;
+    words = labels[language];
+    space.lang = language;
+    $(".name").alt = words.title;
+    $(".language").lang = language === "ja" ? "en" : "ja";
+    for (const el of root.querySelectorAll("[data-word]")) el.textContent = words[el.dataset.word];
+    for (const el of root.querySelectorAll("[data-label]")) el.setAttribute("aria-label", words[el.dataset.label]);
+    for (const el of root.querySelectorAll("[data-level]")) el.textContent = words.levels[el.dataset.level - 1];
+    root.querySelectorAll(".how p").forEach((el,i) => { el.textContent = words.instructions[i]; });
+    for (const [i, tab] of tabs.entries()) {
+      const item = models[i];
+      tab.querySelector("span").textContent = language === "en" ? item.meaning : item.reading;
+      tab.querySelector("small").textContent = language === "en" ? item.romaji : words.strokeCount(item.paths.length);
+      tab.title = caption(item, language) + " · " + words.strokeCount(item.paths.length);
+    }
+    if (result) result = { ...result, hint: score(model.paths, strokes, language).hint };
+    describe();
+    update();
+    onLanguageChange?.(language);
   }
 
   function stopDemo() {
@@ -114,6 +155,8 @@ export function mount(container, { character = "木", onResult } = {}) {
     const start = performance.now();
     const period = 940;
     let completed = 0;
+    demoIndex = 1;
+    wipe(demoInk);
     wipe(sample);
     function frame(time) {
       const position = Math.max(0, time - start) / period;
@@ -126,7 +169,11 @@ export function mount(container, { character = "木", onResult } = {}) {
       const progress = limit((position - i) / .82);
       const current = reference[i];
       wipe(sample);
-      for (let k = 0; k < i; k++) paint(sample, reference[k]);
+      while (completed < i) paint(demoInk, reference[completed++]);
+      sample.save();
+      sample.resetTransform();
+      sample.drawImage(demoInk.canvas, 0, 0);
+      sample.restore();
       paint(sample, current, { progress });
       const p = current[Math.floor(progress * (current.length - 1))];
       sample.beginPath();
@@ -136,9 +183,9 @@ export function mount(container, { character = "木", onResult } = {}) {
       sample.strokeStyle = "#fff4de";
       sample.lineWidth = 4;
       sample.stroke();
-      if (i >= completed) {
-        completed = i + 1;
-        $(".play span").textContent = completed + "画目・停止";
+      if (i + 1 !== demoIndex) {
+        demoIndex = i + 1;
+        $(".play span").textContent = words.playback(demoIndex);
       }
       demoFrame = requestAnimationFrame(frame);
     }
@@ -162,7 +209,15 @@ export function mount(container, { character = "木", onResult } = {}) {
   function finish() {
     if (active || result || !strokes.length) return;
     stopDemo();
-    const assessment = score(model.paths, strokes);
+    const assessment = score(model.paths, strokes, language);
+    const task = pending = artwork(pad, paperTile);
+    task.then(image => {
+      if (task !== pending) return image.dispose();
+      picture = image;
+      update();
+    }).catch(() => {
+      if (task === pending) $(".hint").textContent = words.exportFailed;
+    });
     result = { ...assessment, character: model.name, strokeCount: strokes.length,
       passed: assessment.percent >= 60, traced: strokes.some(stroke => stroke[0].guided) };
     update();
@@ -184,7 +239,7 @@ export function mount(container, { character = "木", onResult } = {}) {
   function preview() {
     inkFrame = null;
     wipe(overlay);
-    if (active) paintStroke(overlay, active.points, strokes.length + 1, true);
+    if (active) paintStroke(overlay, active.points, strokes.length + 1, brushScale, true);
   }
 
   function startStroke(e) {
@@ -226,7 +281,7 @@ export function mount(container, { character = "木", onResult } = {}) {
     if (e.type === "pointerup") {
       addPoints(e);
       strokes.push(active.points);
-      paintStroke(ink, active.points, strokes.length);
+      paintStroke(ink, active.points, strokes.length, brushScale);
     }
     release();
     update();
@@ -237,7 +292,10 @@ export function mount(container, { character = "木", onResult } = {}) {
     cancelAnimationFrame(ringFrame);
     stopDemo();
     strokes.length = 0;
-    result = null;
+    picture?.dispose();
+    result = picture = pending = null;
+    sharing.close();
+    $(".preview").removeAttribute("src");
     wipe(ink);
     wipe(overlay);
     update();
@@ -245,25 +303,36 @@ export function mount(container, { character = "木", onResult } = {}) {
 
   function select(name) {
     model = lookup(name);
+    describe();
+    brushScale = Math.max(.61, 1 - Math.max(0, model.paths.length - 4) * .085);
     wipe(ghost);
-    reference = model.paths.map((s, i) => prepare(s, { seed: i + 1 }));
+    reference = model.paths.map((s, i) => prepare(s, { seed: i + 1, scale: brushScale }));
     for (const path of reference) paint(ghost, path);
     reset();
   }
 
-  function saveArt() {
-    const sheet = document.createElement("canvas");
-    sheet.width = sheetWidth;
-    sheet.height = sheetHeight;
-    const ctx = sheet.getContext("2d");
-    ctx.fillStyle = "#faf7eb";
-    ctx.fillRect(0, 0, sheet.width, sheet.height);
-    ctx.drawImage(pad, 0, 0);
-    const link = document.createElement("a");
-    link.download = "書の間-" + model.name + ".png";
-    link.href = sheet.toDataURL();
-    link.click();
+  function filename() {
+    return (language === "ja" ? "書の間-" : "Shodo-") + model.name + ".png";
   }
+
+  async function shareArt() {
+    const image = picture;
+    if (!image || await image.share(filename()) || image !== picture || !host.isConnected) return;
+    $(".preview").src = image.data;
+    $(".preview").alt = model.name + " · " + caption(model, language);
+    $(".copy").hidden = !(globalThis.ClipboardItem && navigator.clipboard?.write);
+    $(".copy-status").textContent = "";
+    if (!sharing.open) sharing.showModal();
+  }
+
+  $(".copy").onclick = async () => {
+    try {
+      await picture.copy();
+      $(".copy-status").textContent = words.copied;
+    } catch {
+      $(".copy-status").textContent = words.copyError;
+    }
+  };
 
   // Ignore accidental second-hand button presses during an active stroke.
   root.addEventListener("click", e => {
@@ -281,25 +350,41 @@ export function mount(container, { character = "木", onResult } = {}) {
   $(".undo").onclick = () => {
     strokes.pop();
     wipe(ink);
-    strokes.forEach((s, i) => paintStroke(ink, s, i + 1));
+    strokes.forEach((s, i) => paintStroke(ink, s, i + 1, brushScale));
     update();
   };
   $(".clear").onclick = $(".retry").onclick = reset;
   $(".finish").onclick = finish;
-  $(".save").onclick = saveArt;
-  $(".next").onclick = () => select(models[(models.indexOf(model) + 1) % models.length].name);
+  $(".save").onclick = $(".export").onclick = () => picture?.download(filename());
+  $(".share").onclick = shareArt;
+  $(".language").onclick = () => setLanguage(language === "ja" ? "en" : "ja");
+  $(".choose").onclick = () => {
+    stopDemo();
+    update();
+    catalog.showModal();
+    const current = tabs[models.indexOf(model)];
+    current.focus({ preventScroll: true });
+    current.scrollIntoView({ block: "nearest" });
+  };
+  $(".previous").onclick = () => select(models[(models.indexOf(model) + models.length - 1) % models.length].name);
+  $(".forward").onclick = $(".next").onclick = () => select(models[(models.indexOf(model) + 1) % models.length].name);
   tabs.forEach((btn, i) => {
-    btn.onclick = () => { if (models[i] !== model) select(models[i].name); };
+    btn.onclick = () => { catalog.close(); if (models[i] !== model) select(models[i].name); };
   });
 
+  setLanguage(language);
   select(character);
   return {
-    reset, select,
+    reset, select, setLanguage,
     destroy() {
       release();
       cancelAnimationFrame(demoFrame);
       cancelAnimationFrame(ringFrame);
       dialog.close();
+      catalog.close();
+      sharing.close();
+      picture?.dispose();
+      picture = pending = null;
       host.remove();
     }
   };

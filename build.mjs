@@ -21,7 +21,16 @@ const bundle = await build({
   ...config, format: "iife", write: false,
   stdin: {
     resolveDir: process.cwd(),
-    contents: 'import { mount } from "./src/shodo.js"; mount(document.querySelector("main"));'
+    contents: `import { mount, models } from "./src/shodo.js";
+      const params = new URLSearchParams(location.search);
+      const main = document.querySelector("main");
+      const language = params.get("lang") === "en" ? "en" : "ja";
+      const character = models.find(m => m.name === params.get("kanji"))?.name || models[0].name;
+      mount(main, { character, language, onLanguageChange(lang) {
+        document.documentElement.lang = lang;
+        document.title = lang === "en" ? "Shodo · Japanese Calligraphy" : "書の間 ｜ 書道ミニゲーム";
+        main.setAttribute("aria-label", document.title);
+      } });`
   }
 });
 await writeFile("index.html", `<!doctype html>

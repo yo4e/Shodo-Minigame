@@ -1,4 +1,4 @@
-// Each point is in paper coordinates (0..1). Time, pressure and brush style
+// Each unit is one paper width. Time, pressure and brush style
 // affect appearance only. Compare strokes in order, as in the Luau prototype.
 const SAMPLES = 24;
 const pointDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -7,11 +7,12 @@ function sampleStroke(path) {
   if (!path || path.length < 2) return null;
   const points = [path[0]];
   const lengths = [0];
-  let length = 0;
+  let length = 0, extent = 0;
   for (let i = 1; i < path.length; i++) {
     const d = pointDistance(points[points.length - 1], path[i]);
     // Ignore tiny touch jitter, but keep the true end of the stroke.
     if (!d || (d < 0.012 && i < path.length - 1)) continue;
+    extent = Math.max(extent, pointDistance(path[0], path[i]));
     length += d;
     lengths.push(length);
     points.push(path[i]);
@@ -27,7 +28,7 @@ function sampleStroke(path) {
     const a = points[seg - 1], b = points[seg];
     samples.push({ x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) });
   }
-  return { samples, length };
+  return { samples, length, extent };
 }
 
 function matchStroke(ref, stroke) {
@@ -38,49 +39,71 @@ function matchStroke(ref, stroke) {
   const ends = (pointDistance(a[0], b[0]) + pointDistance(a[SAMPLES - 1], b[SAMPLES - 1])) / 2;
   // A small offset is forgivable. Repeatedly retracing the same shape
   // inflates its length even if its sampled points land near the model.
-  const deviation = Math.abs(Math.log(stroke.length / ref.length));
+  // Allow a few millimetres of absolute length error on short ticks.
+  const allowance = Math.max(0, .18 - ref.length) * .3;
+  const deviation = Math.abs(Math.log((stroke.length + allowance) / (ref.length + allowance)));
   const shape = Math.exp(-((rms / 0.185) ** 1.8));
   const route = Math.exp(-((ends / 0.225) ** 1.65));
   const lengthFit = Math.exp(-((deviation / 0.72) ** 1.6));
-  return 100 * shape * (0.75 + 0.25 * route) * lengthFit;
+  // On short strokes a reversed path can be close to every sample. Compare
+  // direction separately, allowing natural variation and cornered strokes.
+  const ax = a.at(-1).x - a[0].x, ay = a.at(-1).y - a[0].y;
+  const bx = b.at(-1).x - b[0].x, by = b.at(-1).y - b[0].y;
+  const magnitude = Math.hypot(ax, ay) * Math.hypot(bx, by);
+  const cosine = magnitude > 1e-6 ? (ax * bx + ay * by) / magnitude : 1;
+  const direction = 1 + .9 * Math.min(0, cosine);
+  return 100 * shape * (0.75 + 0.25 * route) * lengthFit * direction;
 }
 
-function feedback(refs, strokes, values, percent) {
-  if (!strokes.length || !refs.length) return "半紙に書いてみよう";
-  if (refs.length !== strokes.length) return `全部で${refs.length}画です`;
-  if (percent >= 90) return "お見事です";
+// A small wobble cannot replace a full stroke. Keep intentional short ticks
+// when the model itself uses a short stroke.
+function tooShort(ref, stroke) {
+  return !stroke || !ref || stroke.length < .2 * ref.length ||
+    stroke.extent < Math.min(.055, .5 * ref.extent);
+}
+
+function feedback(refs, strokes, values, percent, lang) {
+  const en = lang === "en";
+  if (!strokes.length || !refs.length) return en ? "Try a stroke" : "半紙に書いてみよう";
+  if (refs.length !== strokes.length) {
+    const count = refs.length;
+    return en ? `Use ${count} stroke${count === 1 ? "" : "s"}` : `全部で${count}画です`;
+  }
   const i = values.indexOf(Math.min(...values));
   const ref = refs[i], stroke = strokes[i];
-  if (!stroke || !ref) return `${i + 1}画目は線を引こう`;
-  if (values[i] >= 75) return "形がよく似ています";
+  const draw = en ? `Draw stroke ${i + 1}` : `${i + 1}画目は線を引こう`;
+  if (!stroke || !ref) return draw;
+  if (percent >= 90 && values[i] >= 65) return en ? "Beautiful work!" : "お見事です";
+  if (values[i] >= 75) return en ? "A close match" : "形がよく似ています";
   const reversed = { ...stroke, samples: [...stroke.samples].reverse() };
-  if (matchStroke(ref, reversed) >= 70) return `${i + 1}画目の向きに注目`;
+  if (matchStroke(ref, reversed) >= 70) return en ? `Reverse stroke ${i + 1}` : `${i + 1}画目の向きに注目`;
   if (refs.some((r, j) => i !== j && matchStroke(r, stroke) >= 75)) {
-    return "書き順を見直そう";
+    return en ? "Check stroke order" : "書き順を見直そう";
   }
+  if (tooShort(ref, stroke)) return draw;
   const ratio = stroke.length / ref.length;
-  if (ratio < 0.75 || ratio > 1.3) return `${i + 1}画目の長さに注目`;
-  return `${i + 1}画目の形に注目`;
+  if (ratio < 0.75 || ratio > 1.3) {
+    if (en) return `${ratio < 1 ? "Lengthen" : "Shorten"} stroke ${i + 1}`;
+    return `${i + 1}画目の長さに注目`;
+  }
+  return en ? `Check stroke ${i + 1}’s shape` : `${i + 1}画目の形に注目`;
 }
 
 /** Returns an integer percent, a score per reference stroke, and a short hint. */
-export function score(target, actual) {
+export function score(target, actual, lang = "ja") {
   const refs = target.map(sampleStroke);
-  const strokes = actual.map((path, i) => {
-    const stroke = sampleStroke(path);
-    // A short accidental mark is still a tap relative to a long model stroke.
-    if (stroke && refs[i] && stroke.length < 0.2 * refs[i].length) return null;
-    return stroke;
-  });
-  const values = refs.map((r, i) => matchStroke(r, strokes[i]));
+  const strokes = actual.map(sampleStroke);
+  const missing = refs.filter((r, i) => tooShort(r, strokes[i])).length;
+  const values = refs.map((r, i) => tooShort(r, strokes[i]) ? 0 : matchStroke(r, strokes[i]));
   const mean = values.reduce((sum, n) => sum + n, 0) / (refs.length || 1);
-  // A tap cannot stand in for an omitted stroke. Extra marks also cost points.
-  const missing = refs.filter((_, i) => !strokes[i]).length;
   const extra = Math.max(0, strokes.length - refs.length);
-  const percent = Math.round(mean * 0.75 ** missing * 0.55 ** extra);
+  // Keep the original three models' penalties. On long characters even a
+  // single omission must stay below the 60% red-circle threshold.
+  const adjusted = mean * 0.75 ** missing * 0.55 ** extra;
+  const percent = Math.min(missing ? 56 : 100, Math.round(adjusted));
   return {
     percent,
     perStroke: values.map(Math.round),
-    hint: feedback(refs, strokes, values, percent),
+    hint: feedback(refs, strokes, values, percent, lang),
   };
 }
